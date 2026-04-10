@@ -81,8 +81,8 @@ export default function Game() {
                       </div>
                   )}
 
-                  <div style={{display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '16px'}}>
-                      <div className="col">
+                  <div style={{display: 'flex', flexWrap: 'wrap', gap: '16px'}}>
+                      <div className="col" style={{flex: '1 1 200px'}}>
                           <div className="card cp" style={{textAlign: 'center', padding: '16px'}}>
                               <div style={{fontSize: '11px', fontWeight: '600', color: 'var(--ink3)', letterSpacing: '.06em', textTransform: 'uppercase', marginBottom: '8px'}}>Our Secret Number</div>
                               <div style={{fontFamily: 'var(--mono)', fontSize: '20px', fontWeight: '500', color: 'var(--ink)', letterSpacing: '.15em', border: '1.5px solid var(--border)', borderRadius: 'var(--r-sm)', padding: '6px 12px', display: 'inline-block'}}>{gameState.teams[myTeam]?.secret || '????'}</div>
@@ -97,8 +97,8 @@ export default function Game() {
                                 <tbody>
                                   {oppHistory.map((h, idx) => (
                                       <tr key={idx}>
-                                          <td><span className="gm">{h.guess.split('').join(' ')}</span></td>
-                                          <td><span style={{fontSize:'12px', fontWeight:500, color:'var(--ink2)'}}>{h.result}</span></td>
+                                          <td><span className="gm" style={{whiteSpace: 'nowrap'}}>{h.guess.split('').join(' ')}</span></td>
+                                          <td><span style={{fontSize:'12px', fontWeight:500, color:'var(--ink2)', whiteSpace: 'nowrap'}}>{h.result}</span></td>
                                           <td className="pp">+{h.points}</td>
                                       </tr>
                                   ))}
@@ -109,7 +109,7 @@ export default function Game() {
                           </div>
                       </div>
 
-                      <div className="col">
+                      <div className="col" style={{flex: '1 1 200px'}}>
                           <div className="card" style={{overflow:'hidden', flex: 1}}>
                             <div className="cp" style={{paddingBottom: '8px'}}>
                               <p className="sec-title" style={{marginBottom: 0}}>Our Guesses-</p>
@@ -120,8 +120,8 @@ export default function Game() {
                                   {myHistory.map((h, idx) => (
                                       <tr key={idx}>
                                           <td style={{color:'var(--ink3)',fontSize:'12px', width: '20px'}}>{idx + 1}.</td>
-                                          <td><span className="gm">{h.guess.split('').join(' ')}</span></td>
-                                          <td><span style={{fontSize:'12px', fontWeight:500, color:'var(--ink2)'}}>{h.result}</span></td>
+                                          <td><span className="gm" style={{whiteSpace: 'nowrap'}}>{h.guess.split('').join(' ')}</span></td>
+                                          <td><span style={{fontSize:'12px', fontWeight:500, color:'var(--ink2)', whiteSpace: 'nowrap'}}>{h.result}</span></td>
                                           <td className="pp">+{h.points}</td>
                                       </tr>
                                   ))}
