@@ -1,0 +1,123 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useGame } from '../GameContext';
+
+export default function ChatOverlay() {
+    const { chat, sendEvent, displayName, gameState, sessionToken } = useGame();
+    const [isOpen, setIsOpen] = useState(false);
+    const [msg, setMsg] = useState("");
+    const [unreadMsg, setUnreadMsg] = useState(null);
+    const endRef = useRef(null);
+
+    useEffect(() => {
+        if(isOpen && endRef.current) {
+            endRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [chat, isOpen]);
+
+    useEffect(() => {
+        if (chat.length > 0) {
+            const lastMsg = chat[chat.length - 1];
+            if (!isOpen && lastMsg.sender !== displayName) {
+                setUnreadMsg(lastMsg);
+                const timer = setTimeout(() => setUnreadMsg(null), 4000);
+                return () => clearTimeout(timer);
+            }
+        }
+    }, [chat, isOpen, displayName]);
+
+    useEffect(() => {
+        if(isOpen) setUnreadMsg(null);
+    }, [isOpen]);
+
+    if (!gameState) return null;
+
+    let myTeam = null;
+    gameState.players.forEach(p => {
+        if(p.socket_id === sessionToken) 
+            myTeam = p.team;
+    });
+
+    if(!myTeam || myTeam === 'unassigned') return null;
+
+    const handleChat = (e) => {
+        e.preventDefault();
+        if (msg.trim()) {
+            sendEvent("chat", {message: msg.trim()});
+            setMsg("");
+        }
+    };
+
+    return (
+        <div style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 1000, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '12px' }}>
+            {isOpen && (
+                <div className="card" style={{ width: '320px', height: '420px', display: 'flex', flexDirection: 'column', boxShadow: 'var(--sh2)', borderRadius: '16px', overflow: 'hidden', background: '#fff' }}>
+                    <div className="cp" style={{ background: 'var(--indigo)', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 600, fontSize: '15px' }}>Team {myTeam} Chat</span>
+                        <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '18px', cursor: 'pointer', padding: '0 4px' }}>×</button>
+                    </div>
+                    
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg)' }}>
+                        {chat.map((c, i) => (
+                            <div key={i} style={{ 
+                                alignSelf: c.sender === displayName ? 'flex-end' : 'flex-start', 
+                                background: c.sender === displayName ? 'var(--indigo)' : '#fff', 
+                                color: c.sender === displayName ? '#fff' : 'var(--ink)', 
+                                padding: '8px 12px', 
+                                borderRadius: '14px', 
+                                borderBottomRightRadius: c.sender === displayName ? '4px' : '14px', 
+                                borderBottomLeftRadius: c.sender === displayName ? '14px' : '4px', 
+                                maxWidth: '85%', 
+                                fontSize: '14px', 
+                                boxShadow: '0 1px 2px rgba(0,0,0,0.05)' 
+                            }}>
+                                <div style={{ fontSize: '11px', opacity: 0.75, marginBottom: '3px', fontWeight: c.sender === displayName ? 400 : 600 }}>
+                                    {c.sender === displayName ? 'You' : c.sender}
+                                </div>
+                                <div style={{ wordBreak: 'break-word', lineHeight: '1.4' }}>{c.message}</div>
+                            </div>
+                        ))}
+                        <div ref={endRef} />
+                    </div>
+
+                    <form onSubmit={handleChat} style={{ display: 'flex', borderTop: '1px solid var(--border)', background: '#fff', padding: '10px' }}>
+                        <input type="text" value={msg} onChange={e => setMsg(e.target.value)} placeholder="Type a message..." style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: '14px', padding: '8px' }} />
+                        <button type="submit" className="btn btn-p" style={{ padding: '6px 16px', fontSize: '13px', borderRadius: '20px' }} disabled={!msg.trim()}>Send</button>
+                    </form>
+                </div>
+            )}
+            
+            <div style={{ position: 'relative' }}>
+                {!isOpen && unreadMsg && (
+                    <div style={{
+                        position: 'absolute',
+                        right: '100%',
+                        bottom: '0',
+                        marginRight: '14px',
+                        background: '#fff',
+                        padding: '10px 14px',
+                        borderRadius: '16px',
+                        borderBottomRightRadius: '4px',
+                        boxShadow: 'var(--sh2)',
+                        fontSize: '13px',
+                        color: 'var(--ink)',
+                        maxWidth: '220px',
+                        animation: 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        pointerEvents: 'none',
+                    }}>
+                        <div style={{fontSize: '11px', opacity: 0.8, fontWeight: 700, marginBottom: '2px', color: 'var(--indigo)'}}>{unreadMsg.sender}</div>
+                        <div style={{whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{unreadMsg.message}</div>
+                    </div>
+                )}
+                <button onClick={() => setIsOpen(!isOpen)} style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'var(--indigo)', color: '#fff', border: 'none', fontSize: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(67,56,202,0.4)', cursor: 'pointer', transition: 'transform 0.2s', zIndex: 1001 }}>
+                    💬 {(!isOpen && unreadMsg) && <span style={{position:'absolute', top:'-2px', right:'-2px', background:'var(--red)', width:'12px', height:'12px', borderRadius:'50%', border:'2px solid var(--bg)'}}></span>}
+                </button>
+            </div>
+            <style>{`
+                @keyframes popIn {
+                    0% { opacity: 0; transform: scale(0.8) translate(10px, 10px); }
+                    100% { opacity: 1; transform: scale(1) translate(0, 0); }
+                }
+            `}</style>
+        </div>
+    );
+}

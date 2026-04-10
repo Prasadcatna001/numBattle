@@ -5,10 +5,11 @@ import Lobby from './components/Lobby';
 import Setup from './components/Setup';
 import Game from './components/Game';
 import Result from './components/Result';
+import ChatOverlay from './components/ChatOverlay';
 import './index.css';
 
 function MainApp() {
-    const { activeScreen, setActiveScreen, error } = useGame();
+    const { activeScreen, setActiveScreen, error, reactions } = useGame();
 
     return (
         <div>
@@ -28,6 +29,29 @@ function MainApp() {
             {activeScreen === 'setup' && <Setup />}
             {activeScreen === 'game' && <Game />}
             {activeScreen === 'result' && <Result />}
+
+            {activeScreen !== 'home' && <ChatOverlay />}
+
+            {reactions && reactions.map(r => (
+                <div key={r.id} style={{
+                    position: 'fixed',
+                    left: `${50 + (Math.random() * 20 - 10)}%`,
+                    bottom: '20%',
+                    fontSize: '60px',
+                    pointerEvents: 'none',
+                    animation: 'floatUp 4s ease-out forwards',
+                    zIndex: 9999
+                }}>
+                    {r.emoji}
+                </div>
+            ))}
+            <style>{`
+                @keyframes floatUp {
+                    0% { transform: translateY(0) scale(0.5); opacity: 0; }
+                    10% { transform: translateY(-50px) scale(1.2); opacity: 1; }
+                    100% { transform: translateY(-500px) scale(1.5); opacity: 0; }
+                }
+            `}</style>
         </div>
     );
 }

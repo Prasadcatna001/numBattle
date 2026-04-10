@@ -38,6 +38,13 @@ export default function Setup() {
     return (
         <div className="scr active">
             <div className="wrap">
+              <div className="card cp" style={{marginBottom: '16px', textAlign: 'center'}}>
+                <div style={{fontSize: '11px', color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: '4px'}}>Setup Time</div>
+                <div style={{fontSize: '28px', fontWeight: '500', color: 'var(--ink)', fontFamily: 'var(--mono)'}}>
+                    {Math.floor(gameState.game.time_remaining / 60).toString().padStart(2, '0')}:{(gameState.game.time_remaining % 60).toString().padStart(2, '0')}
+                </div>
+              </div>
+
               <div className="card cp">
                 <p className="sec-title" style={{textAlign:'center'}}>Your secret number</p>
                 <div className="drow">

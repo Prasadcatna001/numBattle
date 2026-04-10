@@ -3,9 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import room_manager
 import websocket_handler
+import timer_manager
 import uvicorn
 
 app = FastAPI()
+
+@app.on_event("startup")
+async def startup_event():
+    timer_manager.start_timer_manager()
 
 app.add_middleware(
     CORSMiddleware,

@@ -17,7 +17,7 @@ export default function Lobby() {
     };
 
     const startGame = () => {
-        setActiveScreen("setup");
+        sendEvent("start_setup", {});
     };
 
     const copyRoomId = () => {

@@ -82,6 +82,12 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                     target_team = payload.get("team")
                     room_manager.assign_team(room_id, session_token, target_token, target_team)
                     await send_state_to_room(room_id)
+
+            elif event_type == "start_setup":
+                if room.admin_id == session_token:
+                    room.game.status = "setup"
+                    room.game.time_remaining = room.config.discussion_time
+                    await send_state_to_room(room_id)
             
             elif event_type == "submit_secret":
                 if player.team in ["A", "B"]:
@@ -129,8 +135,29 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                                 else:
                                     room.game.turn = "A"
                                     room.game.round += 1
+                                room.game.time_remaining = room.config.guess_time
                                 
                             await send_state_to_room(room_id)
+            
+            elif event_type == "extend_time":
+                if room.game.status == "in_progress" and room.game.turn == player.team:
+                    if room.game.extensions_used[player.team] < room.config.extensions_max:
+                        room.game.extensions_used[player.team] += 1
+                        room.game.time_remaining += 30
+                        room.game.scores[player.team] -= 1
+                        await send_state_to_room(room_id)
+
+            elif event_type == "reaction":
+                emoji = payload.get("emoji")
+                for p in room.players:
+                    if p.connected and p.session_token in CONNECTIONS:
+                        try:
+                            await CONNECTIONS[p.session_token].send_json({
+                                "type": "reaction",
+                                "emoji": emoji,
+                                "sender": player.display_name
+                            })
+                        except: pass
 
             elif event_type == "chat":
                 if player.team in ["A", "B"]:

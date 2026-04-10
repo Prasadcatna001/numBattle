@@ -32,14 +32,16 @@ export default function Game() {
              setGuess("");
         }
     };
+
+
     
     const myHistory = gameState.game.history.filter(h => h.team === myTeam);
     const oppHistory = gameState.game.history.filter(h => h.team === oppTeam);
 
     return (
         <div className="scr active">
-            <div className="wrap-wide">
-              <div className="game-l">
+            <div className="wrap-wide" style={{display: 'flex', gap: '24px', flexWrap: 'wrap'}}>
+              <div className="game-l" style={{flex: '1 1 400px', minWidth: 0}}>
                 <div className="col">
                   
                   <div className="card">
@@ -135,7 +137,33 @@ export default function Game() {
 
                 </div>
               </div>
+              
+              <div className="game-r" style={{flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '16px'}}>
+                  <div className="card cp" style={{textAlign: 'center'}}>
+                    <div style={{fontSize: '11px', color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: '4px'}}>Guess Time</div>
+                    <div style={{fontSize: '28px', fontWeight: '500', color: 'var(--ink)', fontFamily: 'var(--mono)'}}>
+                        {Math.floor(gameState.game.time_remaining / 60).toString().padStart(2, '0')}:{(gameState.game.time_remaining % 60).toString().padStart(2, '0')}
+                    </div>
+                  </div>
+
+                  <div className="card cp" style={{padding: '16px'}}>
+                      <p className="sec-title" style={{marginBottom: '12px'}}>Turn Actions</p>
+                      <button className="btn btn-s btn-full" style={{marginBottom: '12px'}} onClick={() => sendEvent('extend_time', {})} disabled={!isMyTurn || gameState.game.extensions_used[myTeam] >= 3}>
+                         +30s Time (-1 pt)
+                      </button>
+                      <div className="eg">
+                          <button className="eb" onClick={() => sendEvent('reaction', {emoji:'🔥'})}>🔥</button>
+                          <button className="eb" onClick={() => sendEvent('reaction', {emoji:'💀'})}>💀</button>
+                          <button className="eb" onClick={() => sendEvent('reaction', {emoji:'🧠'})}>🧠</button>
+                          <button className="eb" onClick={() => sendEvent('reaction', {emoji:'🤔'})}>🤔</button>
+                      </div>
+                  </div>
+
+
+              </div>
             </div>
+
+
         </div>
     );
 }

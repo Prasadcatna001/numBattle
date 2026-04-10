@@ -20,6 +20,7 @@ class GameState(BaseModel):
     extensions_used: Dict[str, int] = {"A": 0, "B": 0}
     history: List[GuessHistory] = []
     winner: Optional[str] = None
+    time_remaining: int = 0
 
 class RoomConfig(BaseModel):
     discussion_time: int = 90

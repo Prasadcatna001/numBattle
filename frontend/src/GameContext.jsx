@@ -12,8 +12,8 @@ export function GameProvider({ children }) {
     const [sessionToken, setSessionToken] = useState(null);
     const [displayName, setDisplayName] = useState("");
     const [chat, setChat] = useState([]);
+    const [reactions, setReactions] = useState([]);
     const [error, setError] = useState(null);
-    
     const [activeScreen, setActiveScreen] = useState('home');
     
     const ws = useRef(null);
@@ -28,13 +28,21 @@ export function GameProvider({ children }) {
             if (data.type === "state_update") {
                 setGameState(data.state);
                 const _status = data.state.game.status;
-                if (_status === "in_progress") {
+                if (_status === "setup") {
+                    setActiveScreen('setup');
+                } else if (_status === "in_progress") {
                     setActiveScreen('game');
                 } else if (_status === "finished") {
                     setActiveScreen('result');
                 }
             } else if (data.type === "chat") {
                 setChat(prev => [...prev, data]);
+            } else if (data.type === "reaction") {
+                const rId = Date.now() + Math.random();
+                setReactions(prev => [...prev, { ...data, id: rId }]);
+                setTimeout(() => {
+                    setReactions(current => current.filter(r => r.id !== rId));
+                }, 4000);
             } else if (data.type === "error") {
                 setError(data.message);
                 setTimeout(() => setError(null), 3000);
@@ -99,7 +107,7 @@ export function GameProvider({ children }) {
             gameState, activeScreen, setActiveScreen,
             createRoom, joinRoom, sendEvent,
             roomId, sessionToken, displayName, error, setError,
-            chat, setChat
+            chat, setChat, reactions, setReactions
         }}>
             {children}
         </GameContext.Provider>
