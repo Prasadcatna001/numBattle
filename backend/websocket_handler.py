@@ -1,0 +1,157 @@
+import json
+import logging
+from typing import Dict, List, Optional
+from fastapi import WebSocket, WebSocketDisconnect
+import room_manager
+import game_engine
+from models import GuessHistory
+
+CONNECTIONS: Dict[str, WebSocket] = {}
+
+async def broadcast_to_room(room_id: str, message: dict):
+    room = room_manager.ROOMS.get(room_id)
+    if not room:
+        return
+    for p in room.players:
+        if p.connected and p.session_token in CONNECTIONS:
+            ws = CONNECTIONS[p.session_token]
+            try:
+                await ws.send_json(message)
+            except:
+                pass
+
+async def send_state_to_room(room_id: str):
+    room = room_manager.ROOMS.get(room_id)
+    if not room: return
+    
+    for p in room.players:
+        if p.connected and p.session_token in CONNECTIONS:
+            ws = CONNECTIONS[p.session_token]
+            # Copy state to mask secrets
+            player_state = json.loads(room.json())
+            team = p.team
+            if player_state["game"]["status"] != "finished":
+                if team == "A":
+                    player_state["teams"]["B"]["secret"] = None
+                elif team == "B":
+                    player_state["teams"]["A"]["secret"] = None
+                else:
+                    player_state["teams"]["A"]["secret"] = None
+                    player_state["teams"]["B"]["secret"] = None
+            
+            try:
+                await ws.send_json({"type": "state_update", "state": player_state})
+            except Exception as e:
+                logging.error(f"Error sending state: {e}")
+
+async def handle_connection(websocket: WebSocket, room_id: str, session_token: str):
+    room = room_manager.ROOMS.get(room_id)
+    if not room:
+        await websocket.close()
+        return
+        
+    player = None
+    for p in room.players:
+        if p.session_token == session_token:
+            player = p
+            break
+            
+    if not player:
+        await websocket.close()
+        return
+
+    # Update socket association
+    player.socket_id = session_token 
+    player.connected = True
+    CONNECTIONS[session_token] = websocket
+    
+    if room.admin_id == "pending":
+        room.admin_id = session_token
+    
+    await send_state_to_room(room_id)
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            event_type = data.get("type")
+            payload = data.get("payload", {})
+            
+            if event_type == "assign_team":
+                if room.admin_id == session_token:
+                    target_token = payload.get("session_token") # Actually socket_id = session_token in our map
+                    target_team = payload.get("team")
+                    room_manager.assign_team(room_id, session_token, target_token, target_team)
+                    await send_state_to_room(room_id)
+            
+            elif event_type == "submit_secret":
+                if player.team in ["A", "B"]:
+                    secret = payload.get("secret")
+                    if game_engine.validate_secret(secret):
+                        room.teams[player.team].secret = secret
+                        # Check start game
+                        if room.teams["A"].secret and room.teams["B"].secret:
+                            if room.teams["A"].secret == room.teams["B"].secret:
+                                room.teams["A"].secret = None
+                                room.teams["B"].secret = None
+                                await websocket.send_json({"type": "error", "message": "Both teams picked the same number. Please pick again."})
+                            else:
+                                room.game.status = "in_progress"
+                                room.game.round = 1
+                                room.game.turn = "A"
+                        await send_state_to_room(room_id)
+                        
+            elif event_type == "make_guess":
+                if room.game.status == "in_progress" and room.game.turn == player.team:
+                    guess = payload.get("guess")
+                    if game_engine.validate_secret(guess):
+                        opponent = "B" if player.team == "A" else "A"
+                        opp_secret = room.teams[opponent].secret
+                        if opp_secret:
+                            p_cnt, n_cnt = game_engine.calculate_result(opp_secret, guess)
+                            points = game_engine.calculate_points(p_cnt, n_cnt)
+                            
+                            room.game.scores[player.team] += points
+                            room.game.history.append(
+                                GuessHistory(
+                                    team=player.team,
+                                    guess=guess,
+                                    result=f"{n_cnt}N {p_cnt}P",
+                                    points=points
+                                )
+                            )
+                            
+                            if p_cnt == 4:
+                                room.game.status = "finished"
+                                room.game.winner = player.team
+                            else:
+                                if room.game.turn == "A":
+                                    room.game.turn = "B"
+                                else:
+                                    room.game.turn = "A"
+                                    room.game.round += 1
+                                
+                            await send_state_to_room(room_id)
+
+            elif event_type == "chat":
+                if player.team in ["A", "B"]:
+                    msg = payload.get("message")
+                    for p in room.players:
+                        if p.team == player.team and p.connected and p.session_token in CONNECTIONS:
+                            try:
+                                await CONNECTIONS[p.session_token].send_json({
+                                    "type": "chat",
+                                    "sender": player.display_name,
+                                    "message": msg
+                                })
+                            except: pass
+
+    except WebSocketDisconnect:
+        player.connected = False
+        if session_token in CONNECTIONS:
+            del CONNECTIONS[session_token]
+        if room.admin_id == session_token:
+            for p in room.players:
+                if p.connected:
+                    room.admin_id = p.session_token
+                    break
+        await send_state_to_room(room_id)

@@ -1,0 +1,107 @@
+import React, { createContext, useContext, useState, useRef } from 'react';
+
+const GameContext = createContext();
+
+export function useGame() {
+    return useContext(GameContext);
+}
+
+export function GameProvider({ children }) {
+    const [gameState, setGameState] = useState(null);
+    const [roomId, setRoomId] = useState(null);
+    const [sessionToken, setSessionToken] = useState(null);
+    const [displayName, setDisplayName] = useState("");
+    const [chat, setChat] = useState([]);
+    const [error, setError] = useState(null);
+    
+    const [activeScreen, setActiveScreen] = useState('home');
+    
+    const ws = useRef(null);
+
+    const connectWebSocket = (room_id, session_token) => {
+        if (ws.current) ws.current.close();
+        const url = `ws://127.0.0.1:8000/ws/${room_id}/${session_token}`;
+        ws.current = new WebSocket(url);
+        
+        ws.current.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === "state_update") {
+                setGameState(data.state);
+                const _status = data.state.game.status;
+                if (_status === "in_progress") {
+                    setActiveScreen('game');
+                } else if (_status === "finished") {
+                    setActiveScreen('result');
+                }
+            } else if (data.type === "chat") {
+                setChat(prev => [...prev, data]);
+            } else if (data.type === "error") {
+                setError(data.message);
+                setTimeout(() => setError(null), 3000);
+            }
+        };
+        
+        ws.current.onclose = () => {
+            console.log("WebSocket Disconnected");
+        };
+    };
+
+    const createRoom = async (name) => {
+        try {
+            const res = await fetch("http://127.0.0.1:8000/api/room/create", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({display_name: name})
+            });
+            const data = await res.json();
+            setRoomId(data.room_id);
+            setSessionToken(data.session_token);
+            setDisplayName(name);
+            connectWebSocket(data.room_id, data.session_token);
+            setActiveScreen("lobby");
+        } catch (e) {
+            setError("Failed to create room: " + e.message);
+        }
+    };
+
+    const joinRoom = async (room_id, name) => {
+        try {
+            const res = await fetch("http://127.0.0.1:8000/api/room/join", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({room_id, display_name: name})
+            });
+            if (!res.ok) {
+                const data = await res.json();
+                setError(data.detail);
+                setTimeout(() => setError(null), 3000);
+                return;
+            }
+            const data = await res.json();
+            setRoomId(data.room_id);
+            setSessionToken(data.session_token);
+            setDisplayName(name);
+            connectWebSocket(data.room_id, data.session_token);
+            setActiveScreen("lobby");
+        } catch (e) {
+            setError("Failed to join room: " + e.message);
+        }
+    };
+    
+    const sendEvent = (type, payload) => {
+        if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+            ws.current.send(JSON.stringify({type, payload}));
+        }
+    };
+
+    return (
+        <GameContext.Provider value={{
+            gameState, activeScreen, setActiveScreen,
+            createRoom, joinRoom, sendEvent,
+            roomId, sessionToken, displayName, error, setError,
+            chat, setChat
+        }}>
+            {children}
+        </GameContext.Provider>
+    );
+}
