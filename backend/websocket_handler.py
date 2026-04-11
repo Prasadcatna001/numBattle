@@ -172,11 +172,14 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                         except: pass
 
             elif event_type == "chat":
-                if player.team in ["A", "B"]:
+                channel = payload.get("channel", "team")
+                
+                if player.team == "unassigned" and channel != "global":
+                    pass # Unassigned can only use global
+                else:
                     msg = payload.get("message")
-                    channel = payload.get("channel", "team")
                     
-                    if channel == "global":
+                    if channel == "global" and player.team in ["A", "B"]:
                         # Secret Leak Check
                         our_secret = room.teams[player.team].secret
                         if our_secret and game_engine.detect_secret_leak(our_secret, msg):

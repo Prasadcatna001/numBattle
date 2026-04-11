@@ -34,22 +34,23 @@ export default function ChatOverlay() {
 
     let myTeam = null;
     gameState.players.forEach(p => {
-        if(p.socket_id === sessionToken) 
-            myTeam = p.team;
+        if(p.socket_id === sessionToken) myTeam = p.team;
     });
+    if (!myTeam) return null;
 
-    if(!myTeam || myTeam === 'unassigned') return null;
+    // Unassigned players can only use global chat — auto-switch if needed
+    const effectiveTab = myTeam === 'unassigned' ? 'global' : activeTab;
 
     const handleChat = (e) => {
         e.preventDefault();
         if (msg.trim()) {
-            sendEvent("chat", { message: msg.trim(), channel: activeTab });
+            sendEvent("chat", { message: msg.trim(), channel: effectiveTab });
             setMsg("");
         }
     };
     
     // Default legacy messages to team channel
-    const visibleChat = chat.filter(c => (c.channel || "team") === activeTab);
+    const visibleChat = chat.filter(c => (c.channel || "team") === effectiveTab);
 
     return (
         <div style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 1000, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '12px' }}>
@@ -61,13 +62,15 @@ export default function ChatOverlay() {
                             <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '18px', cursor: 'pointer', padding: '0 4px' }}>×</button>
                         </div>
                         <div style={{ display: 'flex', width: '100%', cursor: 'pointer' }}>
-                            <div onClick={() => setActiveTab('team')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: activeTab === 'team' ? 700 : 500, color: activeTab === 'team' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: activeTab === 'team' ? '2px solid #fff' : '2px solid transparent' }}>TEAM CHAT</div>
-                            <div onClick={() => setActiveTab('global')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: activeTab === 'global' ? 700 : 500, color: activeTab === 'global' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: activeTab === 'global' ? '2px solid #fff' : '2px solid transparent' }}>GLOBAL CHAT</div>
+                            {myTeam !== 'unassigned' && (
+                                <div onClick={() => setActiveTab('team')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: effectiveTab === 'team' ? 700 : 500, color: effectiveTab === 'team' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: effectiveTab === 'team' ? '2px solid #fff' : '2px solid transparent' }}>TEAM CHAT</div>
+                            )}
+                            <div onClick={() => setActiveTab('global')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: effectiveTab === 'global' ? 700 : 500, color: effectiveTab === 'global' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: effectiveTab === 'global' ? '2px solid #fff' : '2px solid transparent' }}>GLOBAL CHAT</div>
                         </div>
                     </div>
                     
                     <div style={{ flex: 1, overflowY: 'auto', padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg)' }}>
-                        {activeTab === 'global' && visibleChat.length === 0 && (
+                        {effectiveTab === 'global' && visibleChat.length === 0 && (
                             <div style={{textAlign: 'center', color: 'var(--ink3)', fontSize: '13px', margin: 'auto', padding: '20px', opacity: 0.8}}>
                                 <strong>RULES Do's & Don'ts</strong><br/><br/>
                                 • DO talk to the opposing team.<br/>
