@@ -47,11 +47,11 @@ export default function Setup() {
               </div>
 
               <div className="card cp">
-                <p className="sec-title" style={{textAlign:'center'}}>Your secret number</p>
+                <p className="sec-title" style={{textAlign:'center'}}>Your team's secret number</p>
                 <div className="drow">
                   {[0,1,2,3].map(i => (
-                      <div key={i} className={`db ${secret[i] ? 'fi' : (secret.length === i && !isLocked ? 'ac' : '')}`}>
-                          {secret[i] || ''}
+                      <div key={i} className={`db ${(isLocked ? gameState.teams[myTeam].secret : secret)[i] ? 'fi' : ((isLocked ? gameState.teams[myTeam].secret : secret).length === i && !isLocked ? 'ac' : '')}`}>
+                          {(isLocked ? gameState.teams[myTeam].secret : secret)[i] || ''}
                       </div>
                   ))}
                 </div>

@@ -125,12 +125,12 @@ export default function Game() {
 
                         <div className="card" style={{overflow:'hidden', flex: 1}}>
                             <div className="cp" style={{paddingBottom: '8px'}}>
-                                <p className="sec-title" style={{marginBottom: 0}}>Our Guesses</p>
+                                <p className="sec-title" style={{marginBottom: 0}}>Their Guesses</p>
                             </div>
                             <div style={{overflowX:'auto'}}>
                                 <table className="ht2">
                                   <tbody>
-                                    {myHistory.map((h, idx) => (
+                                    {oppHistory.map((h, idx) => (
                                         <tr key={idx}>
                                             <td style={{color:'var(--ink3)',fontSize:'12px', width: '20px'}}>{idx + 1}.</td>
                                             <td><span className="gm" style={{whiteSpace: 'nowrap'}}>{h.guess.split('').join(' ')}</span></td>
@@ -138,7 +138,7 @@ export default function Game() {
                                             <td className="pp">+{h.points}</td>
                                         </tr>
                                     ))}
-                                    {myHistory.length === 0 && <tr><td colSpan="4" style={{textAlign: 'center', color: 'var(--ink3)', fontSize: '13px', borderBottom: 'none'}}>No guesses yet</td></tr>}
+                                    {oppHistory.length === 0 && <tr><td colSpan="4" style={{textAlign: 'center', color: 'var(--ink3)', fontSize: '13px', borderBottom: 'none'}}>No guesses yet</td></tr>}
                                   </tbody>
                                 </table>
                             </div>
@@ -147,12 +147,12 @@ export default function Game() {
                     
                     <div className="card" style={{flex: '1 1 300px', overflow:'hidden'}}>
                         <div className="cp" style={{paddingBottom: '8px'}}>
-                            <p className="sec-title" style={{marginBottom: 0}}>Their Guesses</p>
+                            <p className="sec-title" style={{marginBottom: 0}}>Our Guesses</p>
                         </div>
                         <div style={{overflowX:'auto'}}>
                             <table className="ht2">
                               <tbody>
-                                {oppHistory.map((h, idx) => (
+                                {myHistory.map((h, idx) => (
                                     <tr key={idx}>
                                         <td style={{color:'var(--ink3)',fontSize:'12px', width: '20px'}}>{idx + 1}.</td>
                                         <td><span className="gm" style={{whiteSpace: 'nowrap'}}>{h.guess.split('').join(' ')}</span></td>
@@ -160,7 +160,7 @@ export default function Game() {
                                         <td className="pp">+{h.points}</td>
                                     </tr>
                                 ))}
-                                {oppHistory.length === 0 && <tr><td colSpan="4" style={{textAlign: 'center', color: 'var(--ink3)', fontSize: '13px', borderBottom: 'none'}}>No guesses yet</td></tr>}
+                                {myHistory.length === 0 && <tr><td colSpan="4" style={{textAlign: 'center', color: 'var(--ink3)', fontSize: '13px', borderBottom: 'none'}}>No guesses yet</td></tr>}
                               </tbody>
                             </table>
                         </div>
