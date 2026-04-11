@@ -2,9 +2,10 @@ import React from 'react';
 import { useGame } from '../GameContext';
 
 export default function Lobby() {
-    const { gameState, roomId, sessionToken, sendEvent, setActiveScreen } = useGame();
+    const { gameState, roomId, sessionToken, sendEvent, setActiveScreen, isConnecting } = useGame();
 
     if (!gameState) {
+        if (isConnecting) return <div className="scr active"><div className="wrap"><p style={{textAlign:'center'}}>Connecting to server...</p></div></div>;
         return <div className="scr active"><div className="wrap"><p style={{textAlign:'center'}}>Not connected to any room. Go Home and create/join one.</p></div></div>;
     }
 

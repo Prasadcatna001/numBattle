@@ -15,6 +15,7 @@ export function GameProvider({ children }) {
     const [reactions, setReactions] = useState([]);
     const [error, setError] = useState(null);
     const [activeScreen, setActiveScreen] = useState('home');
+    const [isConnecting, setIsConnecting] = useState(false);
     
     const ws = useRef(null);
 
@@ -27,10 +28,13 @@ export function GameProvider({ children }) {
 
     const connectWebSocket = (room_id, session_token) => {
         if (ws.current) ws.current.close();
+        setIsConnecting(true);
         const url = `${WS_BASE_URL}/ws/${room_id}/${session_token}`;
+        console.log("Connecting WS to:", url);
         ws.current = new WebSocket(url);
         
         ws.current.onmessage = (event) => {
+            setIsConnecting(false);
             const data = JSON.parse(event.data);
             if (data.type === "state_update") {
                 setGameState(data.state);
@@ -56,8 +60,15 @@ export function GameProvider({ children }) {
             }
         };
         
-        ws.current.onclose = () => {
-            console.log("WebSocket Disconnected");
+        ws.current.onerror = (e) => {
+            console.error("WebSocket Error:", e);
+            setError("WebSocket connection failed. Check browser console.");
+            setIsConnecting(false);
+        };
+        
+        ws.current.onclose = (e) => {
+            console.log("WebSocket Disconnected", e.code, e.reason);
+            setIsConnecting(false);
         };
     };
 
@@ -111,7 +122,7 @@ export function GameProvider({ children }) {
 
     return (
         <GameContext.Provider value={{
-            gameState, activeScreen, setActiveScreen,
+            gameState, activeScreen, setActiveScreen, isConnecting,
             createRoom, joinRoom, sendEvent,
             roomId, sessionToken, displayName, error, setError,
             chat, setChat, reactions, setReactions
