@@ -227,11 +227,76 @@ export default function Home() {
 
               <div className="g24"></div>
               <p className="sec-title">How to play</p>
+              <p style={{ fontSize: '14px', color: 'var(--ink2)', lineHeight: 1.55, marginBottom: '14px' }}>
+                Two teams each hide a 4-digit code. On your turn, your team leader enters a guess for the <em>other</em> team&apos;s code. You get a clue, earn points, and the first team to get <strong>4P</strong> (all four digits correct) wins.
+              </p>
               <div className="how-g">
-                <div className="htile"><div className="hi">🔢</div><div className="ht">Pick a number</div><div className="hd">4 unique digits, 1–9 only. No zeros.</div></div>
-                <div className="htile"><div className="hi">🎯</div><div className="ht">Take turns guessing</div><div className="hd">Each team guesses the other's number.</div></div>
-                <div className="htile"><div className="hi">🧩</div><div className="ht">Read the clues</div><div className="hd"><b>N</b> = right digit, wrong spot. <b>P</b> = right digit, right spot.</div></div>
-                <div className="htile"><div className="hi">🏆</div><div className="ht">Win with 4P</div><div className="hd">All four digits in the right place.</div></div>
+                <div className="htile"><div className="hi">🔢</div><div className="ht">Your secret code</div><div className="hd">Exactly 4 digits, using 1–9 only, no repeats, and no zero. Your team keeps it hidden from the other side.</div></div>
+                <div className="htile"><div className="hi">🎯</div><div className="ht">Take turns</div><div className="hd">Teams alternate guesses. Only the team leader submits a guess when it&apos;s your team&apos;s turn.</div></div>
+                <div className="htile"><div className="hi">🧩</div><div className="ht">Clues after each guess</div><div className="hd">You&apos;ll see two numbers, like <strong>3N 1P</strong>. They tell you how close the guess was—see below.</div></div>
+                <div className="htile"><div className="hi">🏆</div><div className="ht">Win the round</div><div className="hd">Guess the opponent&apos;s full code with every digit in the right place—that&apos;s <strong>4P</strong> and an instant win.</div></div>
+              </div>
+
+              <div className="g24"></div>
+              <p className="sec-title">What N and P mean</p>
+              <div className="card cp" style={{ marginTop: '12px' }}>
+                <p style={{ fontSize: '14px', color: 'var(--ink2)', lineHeight: 1.6, marginBottom: '14px' }}>
+                  After every guess, the clue uses the same pattern: <strong style={{ fontFamily: 'var(--mono)' }}>XN YP</strong>.
+                </p>
+                <ul style={{ margin: '0 0 14px 18px', padding: 0, fontSize: '14px', color: 'var(--ink2)', lineHeight: 1.65 }}>
+                  <li style={{ marginBottom: '10px' }}>
+                    <strong style={{ color: 'var(--ink)' }}>P</strong> = <strong>Perfect</strong> — how many digits are the <em>right number</em> in the <em>right position</em>.
+                  </li>
+                  <li style={{ marginBottom: '0' }}>
+                    <strong style={{ color: 'var(--ink)' }}>N</strong> = <strong>Number hits</strong> — how many of your guessed digits appear <em>somewhere</em> in the opponent&apos;s code (whether the position is right or wrong). So <strong>N always includes P</strong>. Digits that are correct but in the wrong slot count in N and also show up in your <strong>N − P</strong> &quot;wrong place&quot; count.
+                  </li>
+                </ul>
+                <div style={{ background: 'var(--indigo-bg)', border: '1px solid var(--indigo-b)', borderRadius: 'var(--r-sm)', padding: '12px 14px', fontSize: '13px', color: 'var(--ink2)', lineHeight: 1.55 }}>
+                  <strong style={{ color: 'var(--ink)' }}>Quick example:</strong> If the clue is <strong style={{ fontFamily: 'var(--mono)' }}>2N 1P</strong>, then one digit is fully correct, and exactly one other digit is in the code but not in that slot yet.
+                </div>
+              </div>
+
+              <div className="g24"></div>
+              <p className="sec-title">How points work</p>
+              <div className="card cp" style={{ marginTop: '12px' }}>
+                <p style={{ fontSize: '14px', color: 'var(--ink2)', lineHeight: 1.6, marginBottom: '12px' }}>
+                  Your team&apos;s score goes up with every guess. Bigger breakthroughs earn more points. For most guesses, think: <strong>2 points per perfect digit (P)</strong>, plus <strong>1 point per right digit in the wrong place</strong> (that&apos;s <strong>N − P</strong>).
+                </p>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', color: 'var(--ink2)' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
+                        <th style={{ padding: '8px 8px 8px 0', fontWeight: 600, color: 'var(--ink)' }}>What happened</th>
+                        <th style={{ padding: '8px 0', fontWeight: 600, color: 'var(--ink)', fontFamily: 'var(--mono)', whiteSpace: 'nowrap' }}>Points</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ padding: '10px 8px 10px 0' }}>All four digits correct — you cracked the code</td>
+                        <td style={{ padding: '10px 0', fontFamily: 'var(--mono)', fontWeight: 600 }}>13</td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ padding: '10px 8px 10px 0' }}>Three digits in the right place</td>
+                        <td style={{ padding: '10px 0', fontFamily: 'var(--mono)', fontWeight: 600 }}>6</td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ padding: '10px 8px 10px 0' }}>Two in the right place and one right digit in a wrong place</td>
+                        <td style={{ padding: '10px 0', fontFamily: 'var(--mono)', fontWeight: 600 }}>4</td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td style={{ padding: '10px 8px 10px 0' }}>One in the right place and two right digits in wrong places</td>
+                        <td style={{ padding: '10px 0', fontFamily: 'var(--mono)', fontWeight: 600 }}>4</td>
+                      </tr>
+                      <tr>
+                        <td style={{ padding: '10px 8px 10px 0' }}>Any other clue (including smaller hits)</td>
+                        <td style={{ padding: '10px 0', fontFamily: 'var(--mono)', fontWeight: 600 }}>2×P + (N − P)</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p style={{ fontSize: '12px', color: 'var(--ink3)', marginTop: '12px', lineHeight: 1.5 }}>
+                  During the game, leaders can spend a point to extend the turn timer. The exact values can change if your room uses custom settings.
+                </p>
               </div>
             </div>
         </div>
