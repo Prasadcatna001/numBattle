@@ -12,8 +12,18 @@ export default function Lobby() {
     const teamA = gameState.teams["A"].players;
     const teamB = gameState.teams["B"].players;
     
+    let myTeam = null;
+    gameState.players.forEach(p => {
+        if(p.socket_id === sessionToken) 
+            myTeam = p.team;
+    });
+    
     const assignTeam = (sockId, team) => {
         sendEvent("assign_team", {session_token: sockId, team});
+    };
+
+    const assignLeader = (sockId, team) => {
+        sendEvent("assign_leader", {session_token: sockId, team});
     };
 
     const startGame = () => {
@@ -40,9 +50,13 @@ export default function Lobby() {
                       {gameState.players.filter(p => p.team === "A").map(p => (
                           <div key={p.socket_id} className="prow">
                               <div className="av av-a">{p.display_name.substring(0,2)}</div>
-                              <div style={{flex:1}}>
+                              <div style={{flex:1, display: 'flex', alignItems: 'center', gap: '6px'}}>
                                 <div className="pname">{p.display_name}</div>
                                 {p.socket_id === gameState.admin_id && <span className="badge bam" style={{fontSize:'10px'}}>Admin</span>}
+                                {p.socket_id === gameState.teams["A"].leader_id && <span title="Team Leader">👑</span>}
+                                {p.socket_id !== gameState.teams["A"].leader_id && (isAdmin || myTeam === "A") && (
+                                    <button className="btn btn-g" style={{fontSize:'10px',padding:'3px 6px'}} onClick={() => assignLeader(p.socket_id, "A")}>Make Leader</button>
+                                )}
                               </div>
                               {isAdmin && <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "B")}>Move to B</button>}
                           </div>
@@ -60,7 +74,14 @@ export default function Lobby() {
                       {gameState.players.filter(p => p.team === "B").map(p => (
                           <div key={p.socket_id} className="prow">
                               <div className="av av-b">{p.display_name.substring(0,2)}</div>
-                              <div className="pname" style={{flex:1}}>{p.display_name}</div>
+                              <div style={{flex:1, display: 'flex', alignItems: 'center', gap: '6px'}}>
+                                <div className="pname">{p.display_name}</div>
+                                {p.socket_id === gameState.admin_id && <span className="badge bam" style={{fontSize:'10px'}}>Admin</span>}
+                                {p.socket_id === gameState.teams["B"].leader_id && <span title="Team Leader">👑</span>}
+                                {p.socket_id !== gameState.teams["B"].leader_id && (isAdmin || myTeam === "B") && (
+                                    <button className="btn btn-g" style={{fontSize:'10px',padding:'3px 6px'}} onClick={() => assignLeader(p.socket_id, "B")}>Make Leader</button>
+                                )}
+                              </div>
                               {isAdmin && <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "A")}>Move to A</button>}
                           </div>
                       ))}
@@ -96,7 +117,7 @@ export default function Lobby() {
                       <div className="cfrow"><span className="cfl">Discussion time</span><select className="sel-sm" style={{width:'80px'}} disabled={!isAdmin}><option>90s</option></select></div>
                       <div className="cfrow"><span className="cfl">Guess time</span><select className="sel-sm" style={{width:'80px'}} disabled={!isAdmin}><option>45s</option></select></div>
                     </div>
-                    {isAdmin && <button className="btn btn-p btn-full" style={{padding:'14px'}} onClick={startGame}>Start setup phase</button>}
+                    {isAdmin && <button className="btn btn-p btn-full" style={{padding:'14px'}} onClick={startGame} disabled={!gameState.teams["A"].leader_id || !gameState.teams["B"].leader_id}>Start setup phase</button>}
                   </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ class TeamState(BaseModel):
     name: str
     players: List[str] = []
     secret: Optional[str] = None
+    leader_id: Optional[str] = None
 
 class GuessHistory(BaseModel):
     team: str

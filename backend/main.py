@@ -6,11 +6,15 @@ import websocket_handler
 import timer_manager
 import uvicorn
 
-app = FastAPI()
+from contextlib import asynccontextmanager
 
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("--- STARTING BACKGROUND TIMER LOOP ---", flush=True)
     timer_manager.start_timer_manager()
+    yield
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

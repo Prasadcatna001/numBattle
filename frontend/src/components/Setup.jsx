@@ -16,9 +16,10 @@ export default function Setup() {
     const isLocked = myTeam && gameState.teams[myTeam]?.secret != null;
     const oppTeam = myTeam === 'A' ? 'B' : 'A';
     const oppLocked = oppTeam && gameState.teams[oppTeam]?.secret != null;
+    const isLeader = myTeam && gameState.teams[myTeam]?.leader_id === sessionToken;
 
     const handleKey = (num) => {
-        if(isLocked) return;
+        if(isLocked || !isLeader) return;
         if(secret.length < 4 && !secret.includes(num.toString())) {
             setSecret(s => s + num.toString());
         }
@@ -40,8 +41,8 @@ export default function Setup() {
             <div className="wrap">
               <div className="card cp" style={{marginBottom: '16px', textAlign: 'center'}}>
                 <div style={{fontSize: '11px', color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: '4px'}}>Setup Time</div>
-                <div style={{fontSize: '28px', fontWeight: '500', color: 'var(--ink)', fontFamily: 'var(--mono)'}}>
-                    {Math.floor(gameState.game.time_remaining / 60).toString().padStart(2, '0')}:{(gameState.game.time_remaining % 60).toString().padStart(2, '0')}
+                <div style={{fontSize: '28px', fontWeight: '500', color: 'var(--ink3)', fontFamily: 'var(--mono)'}}>
+                    -- : --
                 </div>
               </div>
 
@@ -54,7 +55,12 @@ export default function Setup() {
                       </div>
                   ))}
                 </div>
-                {!isLocked && (
+                {!isLeader && !isLocked && (
+                    <div style={{textAlign: 'center', color: 'var(--ink3)', padding: '20px 0'}}>
+                        Waiting for Team Leader to lock in number...
+                    </div>
+                )}
+                {isLeader && !isLocked && (
                     <div style={{display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:'8px', marginBottom:'16px'}}>
                         {[1,2,3,4,5,6,7,8,9].map(n => (
                             <button key={n} className="btn btn-g" onClick={() => handleKey(n)} disabled={secret.includes(n.toString())}>{n}</button>
@@ -67,7 +73,7 @@ export default function Setup() {
                   <div className="ri"><span>{secret.length === 4 ? '✅' : '◻'}</span><span>Exactly 4 digits</span></div>
                   <div className="ri"><span>✅</span><span>Digits 1–9 only (no zero)</span></div>
                 </div>
-                <button className="btn btn-p btn-full" onClick={lockIn} disabled={secret.length !== 4 || isLocked}>
+                <button className="btn btn-p btn-full" onClick={lockIn} disabled={secret.length !== 4 || isLocked || !isLeader}>
                     {isLocked ? "Locked In!" : "Lock in number"}
                 </button>
               </div>

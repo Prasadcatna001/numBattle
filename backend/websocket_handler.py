@@ -85,12 +85,24 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
 
             elif event_type == "start_setup":
                 if room.admin_id == session_token:
+                    # Validate that both teams have a leader
+                    if not room.teams["A"].leader_id or not room.teams["B"].leader_id:
+                        await websocket.send_json({"type": "error", "message": "Both teams must have a Team Leader assigned before starting."})
+                        continue
                     room.game.status = "setup"
                     room.game.time_remaining = room.config.discussion_time
                     await send_state_to_room(room_id)
+                    
+            elif event_type == "assign_leader":
+                target_token = payload.get("session_token")
+                target_team = payload.get("team")
+                if room.admin_id == session_token or player.team == target_team:
+                    if target_team in room.teams:
+                        room.teams[target_team].leader_id = target_token
+                        await send_state_to_room(room_id)
             
             elif event_type == "submit_secret":
-                if player.team in ["A", "B"]:
+                if player.team in ["A", "B"] and room.teams[player.team].leader_id == session_token:
                     secret = payload.get("secret")
                     if game_engine.validate_secret(secret):
                         room.teams[player.team].secret = secret
@@ -107,7 +119,7 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                         await send_state_to_room(room_id)
                         
             elif event_type == "make_guess":
-                if room.game.status == "in_progress" and room.game.turn == player.team:
+                if room.game.status == "in_progress" and room.game.turn == player.team and room.teams[player.team].leader_id == session_token:
                     guess = payload.get("guess")
                     if game_engine.validate_secret(guess):
                         opponent = "B" if player.team == "A" else "A"
@@ -140,7 +152,7 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                             await send_state_to_room(room_id)
             
             elif event_type == "extend_time":
-                if room.game.status == "in_progress" and room.game.turn == player.team:
+                if room.game.status == "in_progress" and room.game.turn == player.team and room.teams[player.team].leader_id == session_token:
                     if room.game.extensions_used[player.team] < room.config.extensions_max:
                         room.game.extensions_used[player.team] += 1
                         room.game.time_remaining += 30
@@ -181,4 +193,7 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                 if p.connected:
                     room.admin_id = p.session_token
                     break
+        for t in ["A", "B"]:
+            if room.teams[t].leader_id == session_token:
+                room.teams[t].leader_id = None
         await send_state_to_room(room_id)
