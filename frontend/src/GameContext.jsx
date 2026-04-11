@@ -18,7 +18,10 @@ export function GameProvider({ children }) {
     
     const ws = useRef(null);
 
-    const BASE_URL = import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
+    let BASE_URL = import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
+    if (BASE_URL.endsWith('/')) {
+        BASE_URL = BASE_URL.slice(0, -1);
+    }
     // Convert http:// to ws:// and https:// to wss://
     const WS_BASE_URL = BASE_URL.replace(/^http/, "ws");
 
