@@ -18,9 +18,13 @@ export function GameProvider({ children }) {
     
     const ws = useRef(null);
 
+    const BASE_URL = import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
+    // Convert http:// to ws:// and https:// to wss://
+    const WS_BASE_URL = BASE_URL.replace(/^http/, "ws");
+
     const connectWebSocket = (room_id, session_token) => {
         if (ws.current) ws.current.close();
-        const url = `ws://127.0.0.1:8000/ws/${room_id}/${session_token}`;
+        const url = `${WS_BASE_URL}/ws/${room_id}/${session_token}`;
         ws.current = new WebSocket(url);
         
         ws.current.onmessage = (event) => {
@@ -56,7 +60,7 @@ export function GameProvider({ children }) {
 
     const createRoom = async (name) => {
         try {
-            const res = await fetch("http://127.0.0.1:8000/api/room/create", {
+            const res = await fetch(`${BASE_URL}/api/room/create`, {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({display_name: name})
@@ -74,7 +78,7 @@ export function GameProvider({ children }) {
 
     const joinRoom = async (room_id, name) => {
         try {
-            const res = await fetch("http://127.0.0.1:8000/api/room/join", {
+            const res = await fetch(`${BASE_URL}/api/room/join`, {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({room_id, display_name: name})
