@@ -174,15 +174,40 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
             elif event_type == "chat":
                 if player.team in ["A", "B"]:
                     msg = payload.get("message")
+                    channel = payload.get("channel", "team")
+                    
+                    if channel == "global":
+                        # Secret Leak Check
+                        our_secret = room.teams[player.team].secret
+                        if our_secret and game_engine.detect_secret_leak(our_secret, msg):
+                            # The player leaked their team's secret! Assign win to opposite team immediately.
+                            opp_team = "B" if player.team == "A" else "A"
+                            room.game.status = "finished"
+                            room.game.winner = opp_team
+                            await send_state_to_room(room_id)
+                            
+                            # Announce the leak to the room
+                            for p in room.players:
+                                if p.connected and p.session_token in CONNECTIONS:
+                                    try:
+                                        await CONNECTIONS[p.session_token].send_json({
+                                            "type": "error",
+                                            "message": f"Game had ended as the '{player.display_name}' of 'Team {player.team}' shared their team's secret number."
+                                        })
+                                    except: pass
+                            continue # Stop the chat message from being pushed
+                            
                     for p in room.players:
-                        if p.team == player.team and p.connected and p.session_token in CONNECTIONS:
-                            try:
-                                await CONNECTIONS[p.session_token].send_json({
-                                    "type": "chat",
-                                    "sender": player.display_name,
-                                    "message": msg
-                                })
-                            except: pass
+                        if channel == "global" or (channel == "team" and p.team == player.team):
+                            if p.connected and p.session_token in CONNECTIONS:
+                                try:
+                                    await CONNECTIONS[p.session_token].send_json({
+                                        "type": "chat",
+                                        "channel": channel,
+                                        "sender": player.display_name,
+                                        "message": msg
+                                    })
+                                except: pass
 
     except WebSocketDisconnect:
         player.connected = False

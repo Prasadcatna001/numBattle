@@ -6,13 +6,14 @@ export default function ChatOverlay() {
     const [isOpen, setIsOpen] = useState(false);
     const [msg, setMsg] = useState("");
     const [unreadMsg, setUnreadMsg] = useState(null);
+    const [activeTab, setActiveTab] = useState("team"); // "team" or "global"
     const endRef = useRef(null);
 
     useEffect(() => {
         if(isOpen && endRef.current) {
             endRef.current.scrollIntoView({ behavior: 'smooth' });
         }
-    }, [chat, isOpen]);
+    }, [chat, isOpen, activeTab]);
 
     useEffect(() => {
         if (chat.length > 0) {
@@ -42,22 +43,39 @@ export default function ChatOverlay() {
     const handleChat = (e) => {
         e.preventDefault();
         if (msg.trim()) {
-            sendEvent("chat", {message: msg.trim()});
+            sendEvent("chat", { message: msg.trim(), channel: activeTab });
             setMsg("");
         }
     };
+    
+    // Default legacy messages to team channel
+    const visibleChat = chat.filter(c => (c.channel || "team") === activeTab);
 
     return (
         <div style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 1000, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '12px' }}>
             {isOpen && (
                 <div className="card" style={{ width: '320px', height: '420px', display: 'flex', flexDirection: 'column', boxShadow: 'var(--sh2)', borderRadius: '16px', overflow: 'hidden', background: '#fff' }}>
-                    <div className="cp" style={{ background: 'var(--indigo)', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontWeight: 600, fontSize: '15px' }}>Team {myTeam} Chat</span>
-                        <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '18px', cursor: 'pointer', padding: '0 4px' }}>×</button>
+                    <div className="cp" style={{ background: 'var(--indigo)', color: '#fff', padding: '0', display: 'flex', flexDirection: 'column' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px 4px 16px' }}>
+                            <span style={{ fontWeight: 600, fontSize: '15px' }}>Chat</span>
+                            <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '18px', cursor: 'pointer', padding: '0 4px' }}>×</button>
+                        </div>
+                        <div style={{ display: 'flex', width: '100%', cursor: 'pointer' }}>
+                            <div onClick={() => setActiveTab('team')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: activeTab === 'team' ? 700 : 500, color: activeTab === 'team' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: activeTab === 'team' ? '2px solid #fff' : '2px solid transparent' }}>TEAM CHAT</div>
+                            <div onClick={() => setActiveTab('global')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: activeTab === 'global' ? 700 : 500, color: activeTab === 'global' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: activeTab === 'global' ? '2px solid #fff' : '2px solid transparent' }}>GLOBAL CHAT</div>
+                        </div>
                     </div>
                     
                     <div style={{ flex: 1, overflowY: 'auto', padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg)' }}>
-                        {chat.map((c, i) => (
+                        {activeTab === 'global' && visibleChat.length === 0 && (
+                            <div style={{textAlign: 'center', color: 'var(--ink3)', fontSize: '13px', margin: 'auto', padding: '20px', opacity: 0.8}}>
+                                <strong>RULES Do's & Don'ts</strong><br/><br/>
+                                • DO talk to the opposing team.<br/>
+                                • DO NOT share your team's secret number!<br/><br/>
+                                Sharing your secret number in any format (e.g., "1234", "one two three four", or acronyms like "OTTF") will result in an immediate forfeiture of the game.
+                            </div>
+                        )}
+                        {visibleChat.map((c, i) => (
                             <div key={i} style={{ 
                                 alignSelf: c.sender === displayName ? 'flex-end' : 'flex-start', 
                                 background: c.sender === displayName ? 'var(--indigo)' : '#fff', 
@@ -104,7 +122,7 @@ export default function ChatOverlay() {
                         animation: 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
                         pointerEvents: 'none',
                     }}>
-                        <div style={{fontSize: '11px', opacity: 0.8, fontWeight: 700, marginBottom: '2px', color: 'var(--indigo)'}}>{unreadMsg.sender}</div>
+                        <div style={{fontSize: '11px', opacity: 0.8, fontWeight: 700, marginBottom: '2px', color: 'var(--indigo)'}}>{unreadMsg.channel === 'global' ? `[GLOBAL] ${unreadMsg.sender}` : unreadMsg.sender}</div>
                         <div style={{whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{unreadMsg.message}</div>
                     </div>
                 )}
