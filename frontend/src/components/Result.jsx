@@ -2,21 +2,27 @@ import React from 'react';
 import { useGame } from '../GameContext';
 
 export default function Result() {
-    const { gameState } = useGame();
+    const { gameState, exitToHomeAfterGame } = useGame();
 
     if (!gameState || gameState.game.status !== 'finished') return null;
 
     const winner = gameState.game.winner;
     const aScore = gameState.game.scores["A"];
     const bScore = gameState.game.scores["B"];
+    const forfeitReason = gameState.game.forfeit_reason;
 
     return (
         <div className="scr active">
             <div className="wrap">
               <div className="wh">
                 <span className="wi">🏆</span>
-                <div className="wt">Team {gameState.teams[winner]?.name || winner} wins!</div>
+                <div className="wt">{(gameState.teams[winner]?.name) || `Team ${winner}`} wins!</div>
                 <div className="ws">Scores: Alpha ({aScore}) vs Cipher ({bScore})</div>
+                {forfeitReason && (
+                  <div className="ws" style={{ marginTop: '12px', fontSize: '14px', color: 'var(--ink2)', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.5 }}>
+                    {forfeitReason}
+                  </div>
+                )}
               </div>
 
               <div className="rr">
@@ -31,7 +37,7 @@ export default function Result() {
               </div>
               
               <div className="ract">
-                <button className="btn btn-s" onClick={() => { window.location.reload(); }}>Back to home</button>
+                <button type="button" className="btn btn-s" onClick={exitToHomeAfterGame}>Back to home</button>
               </div>
             </div>
         </div>

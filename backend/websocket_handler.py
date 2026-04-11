@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from typing import Dict, List, Optional
 from fastapi import WebSocket, WebSocketDisconnect
 import room_manager
@@ -8,8 +9,39 @@ from models import GuessHistory
 
 CONNECTIONS: Dict[str, WebSocket] = {}
 
+async def safe_close_websocket(ws: WebSocket) -> None:
+    """Avoid RuntimeError if the client already closed the connection."""
+    try:
+        await ws.close()
+    except RuntimeError:
+        pass
+
+async def auto_promote_leader(room_id: str, team: str, exiting_token: str):
+    """When a leader exits, promote next connected teammate or keep slot for solo player."""
+    room = room_manager.ROOMS.get(room_id.upper())
+    if not room:
+        return
+    if room.teams[team].leader_id != exiting_token:
+        return  # They weren't even leader
+    
+    # Find next connected member on the same team
+    candidates = [
+        p for p in room.players
+        if p.team == team and p.session_token != exiting_token and p.connected
+    ]
+    if candidates:
+        new_leader = candidates[0]
+        room.teams[team].leader_id = new_leader.session_token
+        await broadcast_to_room(room_id, {
+            "type": "chat", "channel": "global", "sender": "🔔 System",
+            "message": f"{new_leader.display_name} has been promoted to Team {team} Leader."
+        })
+    else:
+        # Solo player — keep leader_id so they auto-lead on rejoin
+        pass  # leader_id unchanged intentionally
+
 async def broadcast_to_room(room_id: str, message: dict):
-    room = room_manager.ROOMS.get(room_id)
+    room = room_manager.ROOMS.get(room_id.upper())
     if not room:
         return
     for p in room.players:
@@ -21,7 +53,7 @@ async def broadcast_to_room(room_id: str, message: dict):
                 pass
 
 async def send_state_to_room(room_id: str):
-    room = room_manager.ROOMS.get(room_id)
+    room = room_manager.ROOMS.get(room_id.upper())
     if not room: return
     
     for p in room.players:
@@ -45,9 +77,10 @@ async def send_state_to_room(room_id: str):
                 logging.error(f"Error sending state: {e}")
 
 async def handle_connection(websocket: WebSocket, room_id: str, session_token: str):
+    room_id = room_id.upper().strip()
     room = room_manager.ROOMS.get(room_id)
     if not room:
-        await websocket.close()
+        await safe_close_websocket(websocket)
         return
         
     player = None
@@ -57,17 +90,19 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
             break
             
     if not player:
-        await websocket.close()
+        await safe_close_websocket(websocket)
         return
 
     # Update socket association
     player.socket_id = session_token 
     player.connected = True
+    player.last_ping = int(time.time())
     CONNECTIONS[session_token] = websocket
     
     if room.admin_id == "pending":
         room.admin_id = session_token
-    
+
+    room_manager.sync_auto_leaders_two_player(room)
     await send_state_to_room(room_id)
 
     try:
@@ -76,8 +111,12 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
             event_type = data.get("type")
             payload = data.get("payload", {})
             
-            if event_type == "leave_room":
-                # Broadcast exit message to room's global chat before disconnecting
+            if event_type == "ping":
+                player.last_ping = int(time.time())
+                # No broadcast needed — just a keepalive
+
+            elif event_type == "leave_room":
+                # Soft leave: keep player + session in the room so /api/room/reconnect works
                 for p in room.players:
                     if p.connected and p.session_token in CONNECTIONS:
                         try:
@@ -88,17 +127,19 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                                 "message": f"{player.display_name} has left the room."
                             })
                         except: pass
-                # Remove the player from the room
-                room.players = [p for p in room.players if p.session_token != session_token]
-                for t in ["A", "B"]:
-                    if player.display_name in room.teams[t].players:
-                        room.teams[t].players.remove(player.display_name)
-                    if room.teams[t].leader_id == session_token:
-                        room.teams[t].leader_id = None
+                player.connected = False
                 if session_token in CONNECTIONS:
                     del CONNECTIONS[session_token]
+                if room.admin_id == session_token:
+                    for p in room.players:
+                        if p.connected:
+                            room.admin_id = p.session_token
+                            break
+                for t in ["A", "B"]:
+                    await auto_promote_leader(room_id, t, session_token)
+                room_manager.sync_auto_leaders_two_player(room)
                 await send_state_to_room(room_id)
-                await websocket.close()
+                await safe_close_websocket(websocket)
                 return
 
             elif event_type == "assign_team":
@@ -106,7 +147,17 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                     target_token = payload.get("session_token") # Actually socket_id = session_token in our map
                     target_team = payload.get("team")
                     room_manager.assign_team(room_id, session_token, target_token, target_team)
+                    room_manager.sync_auto_leaders_two_player(room)
                     await send_state_to_room(room_id)
+
+            elif event_type == "join_team":
+                # Any player can join a team themselves during lobby phase
+                if room.game.status == "lobby":
+                    target_team = payload.get("team")
+                    if target_team in ["A", "B", "unassigned"]:
+                        room_manager.assign_team(room_id, room.admin_id, session_token, target_team)
+                        room_manager.sync_auto_leaders_two_player(room)
+                        await send_state_to_room(room_id)
 
             elif event_type == "start_setup":
                 if room.admin_id == session_token:
@@ -203,7 +254,13 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                     pass # Unassigned can only use global
                 else:
                     msg = payload.get("message")
-                    
+
+                    # 1v1 / solo-on-team: no private team channel — treat as global
+                    if player.team in ("A", "B") and channel == "team":
+                        team_count = sum(1 for p in room.players if p.team == player.team)
+                        if team_count < 2:
+                            channel = "global"
+
                     if channel == "global" and player.team in ["A", "B"]:
                         # Secret Leak Check
                         our_secret = room.teams[player.team].secret
@@ -247,6 +304,6 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                     room.admin_id = p.session_token
                     break
         for t in ["A", "B"]:
-            if room.teams[t].leader_id == session_token:
-                room.teams[t].leader_id = None
+            await auto_promote_leader(room_id, t, session_token)
+        room_manager.sync_auto_leaders_two_player(room)
         await send_state_to_room(room_id)

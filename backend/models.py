@@ -22,6 +22,7 @@ class GameState(BaseModel):
     history: List[GuessHistory] = []
     winner: Optional[str] = None
     time_remaining: int = 0
+    forfeit_reason: Optional[str] = None
 
 class RoomConfig(BaseModel):
     discussion_time: int = 90
@@ -37,6 +38,7 @@ class PlayerState(BaseModel):
     display_name: str
     team: str  # "A", "B", or "unassigned"
     connected: bool = True
+    last_ping: int = 0  # unix timestamp of last activity
 
 class RoomState(BaseModel):
     room_id: str

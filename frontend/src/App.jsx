@@ -9,7 +9,11 @@ import ChatOverlay from './components/ChatOverlay';
 import './index.css';
 
 function ExitConfirmModal() {
-    const { leaveRoom, setShowExitConfirm } = useGame();
+    const { leaveRoom, setShowExitConfirm, gameState, sessionToken } = useGame();
+    let myTeam = null;
+    if (gameState) {
+        gameState.players.forEach(p => { if (p.socket_id === sessionToken) myTeam = p.team; });
+    }
     return (
         <div style={{
             position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
@@ -19,13 +23,13 @@ function ExitConfirmModal() {
                 <div style={{ fontSize: '36px', marginBottom: '12px' }}>🚪</div>
                 <h2 style={{ margin: '0 0 8px', fontSize: '18px', color: 'var(--ink)' }}>Exit Game?</h2>
                 <p style={{ color: 'var(--ink3)', fontSize: '14px', marginBottom: '24px', lineHeight: 1.5 }}>
-                    You will be removed from the room and the other players will be notified.
+                    You will be removed from the room and the other players will be notified. You can rejoin from the Home screen if the game is still running.
                 </p>
                 <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
                     <button className="btn btn-g" style={{ padding: '10px 24px' }} onClick={() => setShowExitConfirm(false)}>
                         Stay
                     </button>
-                    <button className="btn" style={{ padding: '10px 24px', background: 'var(--red)', color: '#fff', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer', fontWeight: 600 }} onClick={leaveRoom}>
+                    <button className="btn" style={{ padding: '10px 24px', background: 'var(--red)', color: '#fff', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer', fontWeight: 600 }} onClick={() => leaveRoom(myTeam)}>
                         Exit
                     </button>
                 </div>
@@ -35,10 +39,20 @@ function ExitConfirmModal() {
 }
 
 function MainApp() {
-    const { activeScreen, error, reactions, showExitConfirm, setShowExitConfirm } = useGame();
+    const { activeScreen, error, reactions, showExitConfirm, setShowExitConfirm, isReconnecting } = useGame();
 
     const inGame = ['setup', 'game'].includes(activeScreen);
-    const inLobby = activeScreen === 'lobby';
+
+    // Show a reconnecting splash while checking for a saved session
+    if (isReconnecting) {
+        return (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', gap: '16px' }}>
+                <div style={{ fontSize: '48px' }}>🔄</div>
+                <p style={{ color: 'var(--ink2)', fontSize: '16px', fontWeight: 500 }}>Reconnecting to your game...</p>
+                <p style={{ color: 'var(--ink3)', fontSize: '13px' }}>Hang tight, picking up where you left off.</p>
+            </div>
+        );
+    }
 
     return (
         <div>

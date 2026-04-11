@@ -36,6 +36,40 @@ async def create_room(req: CreateRoomRequest):
     room, token = room_manager.create_room("pending", req.display_name)
     return {"room_id": room.room_id, "session_token": token}
 
+class ReconnectRequest(BaseModel):
+    room_id: str
+    session_token: str
+
+@app.post("/api/room/reconnect")
+async def reconnect_room(req: ReconnectRequest):
+    import room_manager as rm
+    room_id = req.room_id.upper()
+    room = rm.ROOMS.get(room_id)
+    if not room:
+        raise HTTPException(status_code=404, detail="Room no longer exists")
+    player = next((p for p in room.players if p.session_token == req.session_token), None)
+    if not player:
+        raise HTTPException(status_code=404, detail="Session not found in this room")
+    out = {
+        "room_id": room.room_id,
+        "session_token": player.session_token,
+        "display_name": player.display_name,
+        "team": player.team,
+        "game_status": room.game.status,
+    }
+    if room.game.status == "finished":
+        out["finished_summary"] = {
+            "winner": room.game.winner,
+            "scores_a": room.game.scores["A"],
+            "scores_b": room.game.scores["B"],
+            "forfeit_reason": room.game.forfeit_reason,
+            "secret_a": room.teams["A"].secret,
+            "secret_b": room.teams["B"].secret,
+            "name_a": room.teams["A"].name,
+            "name_b": room.teams["B"].name,
+        }
+    return out
+
 @app.post("/api/room/join")
 async def join_room(req: JoinRoomRequest):
     room, token, error = room_manager.join_room(req.room_id, "pending", req.display_name)

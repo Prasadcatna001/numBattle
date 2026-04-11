@@ -1,6 +1,10 @@
-import React, { createContext, useContext, useState, useRef } from 'react';
+import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
 
 const GameContext = createContext();
+
+const SESSION_KEY = 'numbattle_session';
+/** localStorage key for quick rejoin after intentional leave — also read by Home.jsx */
+export const LAST_GAME_KEY = 'numbattle_last_game';
 
 export function useGame() {
     return useContext(GameContext);
@@ -17,30 +21,77 @@ export function GameProvider({ children }) {
     const [activeScreen, setActiveScreen] = useState('home');
     const [isConnecting, setIsConnecting] = useState(false);
     const [showExitConfirm, setShowExitConfirm] = useState(false);
+    const [isReconnecting, setIsReconnecting] = useState(false);
     
     const ws = useRef(null);
+    const pingRef = useRef(null);
+    /** Bumps when starting a new WS or tearing down — ignores stale handlers (e.g. React StrictMode double effect). */
+    const wsGenRef = useRef(0);
 
     let BASE_URL = import.meta.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
     if (BASE_URL.endsWith('/')) {
         BASE_URL = BASE_URL.slice(0, -1);
     }
-    // Convert http:// to ws:// and https:// to wss://
     const WS_BASE_URL = BASE_URL.replace(/^http/, "ws");
 
+    const saveSession = (roomId, sessionToken, displayName) => {
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ roomId, sessionToken, displayName }));
+    };
+
+    const clearSession = () => {
+        localStorage.removeItem(SESSION_KEY);
+    };
+
+    const saveLastGame = (roomId, sessionToken, displayName, team) => {
+        localStorage.setItem(LAST_GAME_KEY, JSON.stringify({ roomId, sessionToken, displayName, team }));
+    };
+
+    const clearLastGame = () => {
+        localStorage.removeItem(LAST_GAME_KEY);
+    };
+
     const connectWebSocket = (room_id, session_token) => {
-        if (ws.current) ws.current.close();
+        wsGenRef.current += 1;
+        const gen = wsGenRef.current;
+
+        if (ws.current) {
+            const prev = ws.current;
+            prev.onopen = null;
+            prev.onmessage = null;
+            prev.onerror = null;
+            prev.onclose = null;
+            try {
+                prev.close();
+            } catch {
+                /* ignore */
+            }
+        }
+        if (pingRef.current) clearInterval(pingRef.current);
+        pingRef.current = null;
+
         setIsConnecting(true);
         const url = `${WS_BASE_URL}/ws/${room_id}/${session_token}`;
-        console.log("Connecting WS to:", url);
-        ws.current = new WebSocket(url);
-        
-        ws.current.onmessage = (event) => {
+        const sock = new WebSocket(url);
+        ws.current = sock;
+
+        sock.onopen = () => {
+            if (wsGenRef.current !== gen) return;
+            pingRef.current = setInterval(() => {
+                if (ws.current !== sock || sock.readyState !== WebSocket.OPEN) return;
+                sock.send(JSON.stringify({ type: 'ping', payload: {} }));
+            }, 20000);
+        };
+
+        sock.onmessage = (event) => {
+            if (wsGenRef.current !== gen) return;
             setIsConnecting(false);
             const data = JSON.parse(event.data);
             if (data.type === "state_update") {
                 setGameState(data.state);
                 const _status = data.state.game.status;
-                if (_status === "setup") {
+                if (_status === "lobby") {
+                    setActiveScreen('lobby');
+                } else if (_status === "setup") {
                     setActiveScreen('setup');
                 } else if (_status === "in_progress") {
                     setActiveScreen('game');
@@ -57,21 +108,74 @@ export function GameProvider({ children }) {
                 }, 4000);
             } else if (data.type === "error") {
                 setError(data.message);
-                setTimeout(() => setError(null), 3000);
+                setTimeout(() => setError(null), 5000);
             }
         };
-        
-        ws.current.onerror = (e) => {
-            console.error("WebSocket Error:", e);
+
+        sock.onerror = () => {
+            if (wsGenRef.current !== gen) return;
+            console.error("WebSocket connection error");
             setError("WebSocket connection failed. Check browser console.");
             setIsConnecting(false);
         };
-        
-        ws.current.onclose = (e) => {
+
+        sock.onclose = (e) => {
+            if (wsGenRef.current !== gen) return;
             console.log("WebSocket Disconnected", e.code, e.reason);
             setIsConnecting(false);
+            if (pingRef.current) clearInterval(pingRef.current);
+            pingRef.current = null;
         };
     };
+
+    // ─── Auto-reconnect on page load / refresh ───────────────────────────────
+    useEffect(() => {
+        const stored = localStorage.getItem(SESSION_KEY);
+        if (!stored) return;
+
+        const { roomId: savedRoomId, sessionToken: savedToken, displayName: savedName } = JSON.parse(stored);
+        if (!savedRoomId || !savedToken) return;
+
+        let cancelled = false;
+        setIsReconnecting(true);
+
+        fetch(`${BASE_URL}/api/room/reconnect`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ room_id: savedRoomId, session_token: savedToken })
+        })
+            .then((res) => {
+                if (cancelled) return null;
+                if (!res.ok) throw new Error("Session expired");
+                return res.json();
+            })
+            .then((data) => {
+                if (cancelled || data == null) return;
+                setRoomId(data.room_id);
+                setSessionToken(data.session_token);
+                setDisplayName(data.display_name);
+                const statusScreenMap = {
+                    lobby: 'lobby',
+                    setup: 'setup',
+                    in_progress: 'game',
+                    finished: 'result',
+                };
+                setActiveScreen(statusScreenMap[data.game_status] || 'lobby');
+                connectWebSocket(data.room_id, data.session_token);
+                setIsReconnecting(false);
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                console.log("Auto-reconnect failed:", err.message);
+                clearSession();
+                setIsReconnecting(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const createRoom = async (name) => {
         try {
@@ -84,6 +188,7 @@ export function GameProvider({ children }) {
             setRoomId(data.room_id);
             setSessionToken(data.session_token);
             setDisplayName(name);
+            saveSession(data.room_id, data.session_token, name);
             connectWebSocket(data.room_id, data.session_token);
             setActiveScreen("lobby");
         } catch (e) {
@@ -108,6 +213,7 @@ export function GameProvider({ children }) {
             setRoomId(data.room_id);
             setSessionToken(data.session_token);
             setDisplayName(name);
+            saveSession(data.room_id, data.session_token, name);
             connectWebSocket(data.room_id, data.session_token);
             setActiveScreen("lobby");
         } catch (e) {
@@ -121,11 +227,55 @@ export function GameProvider({ children }) {
         }
     };
 
-    const leaveRoom = () => {
-        // Notify others via backend before disconnecting
+    const tearDownWebSocket = () => {
+        wsGenRef.current += 1;
+        if (pingRef.current) clearInterval(pingRef.current);
+        pingRef.current = null;
+        if (ws.current) {
+            const s = ws.current;
+            s.onopen = null;
+            s.onmessage = null;
+            s.onerror = null;
+            s.onclose = null;
+            try {
+                s.close();
+            } catch {
+                /* ignore */
+            }
+            ws.current = null;
+        }
+    };
+
+    /** Leave finished game for home without reload — avoids StrictMode double-reconnect and bogus WS errors. */
+    const exitToHomeAfterGame = () => {
+        let myTeam = null;
+        if (gameState?.players) {
+            gameState.players.forEach((p) => {
+                if (p.socket_id === sessionToken || p.session_token === sessionToken) myTeam = p.team;
+            });
+        }
+        if (roomId && sessionToken) {
+            saveLastGame(roomId, sessionToken, displayName, myTeam || null);
+        }
+        tearDownWebSocket();
+        setGameState(null);
+        setRoomId(null);
+        setSessionToken(null);
+        setDisplayName("");
+        setChat([]);
+        setReactions([]);
+        setError(null);
+        setActiveScreen('home');
+        clearSession();
+    };
+
+    const leaveRoom = (currentTeam) => {
+        // Save last game BEFORE clearing session so player can rejoin
+        if (roomId && sessionToken) {
+            saveLastGame(roomId, sessionToken, displayName, currentTeam || null);
+        }
         sendEvent("leave_room", {});
-        if (ws.current) ws.current.close();
-        ws.current = null;
+        tearDownWebSocket();
         setGameState(null);
         setRoomId(null);
         setSessionToken(null);
@@ -133,12 +283,77 @@ export function GameProvider({ children }) {
         setChat([]);
         setActiveScreen('home');
         setShowExitConfirm(false);
+        clearSession(); // Clear reconnect cache on intentional leave
+    };
+
+    const rejoinFromLastGame = async () => {
+        const raw = localStorage.getItem(LAST_GAME_KEY);
+        if (!raw) {
+            setError('No saved last game to rejoin.');
+            setTimeout(() => setError(null), 4000);
+            return;
+        }
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            clearLastGame();
+            setError('Saved game data was invalid and was cleared.');
+            setTimeout(() => setError(null), 4000);
+            return;
+        }
+        const rid = parsed.roomId;
+        const tok = parsed.sessionToken;
+        if (!rid || !tok) {
+            clearLastGame();
+            setError('Saved game was incomplete and was cleared.');
+            setTimeout(() => setError(null), 4000);
+            return;
+        }
+
+        setIsConnecting(true);
+        try {
+            const res = await fetch(`${BASE_URL}/api/room/reconnect`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ room_id: rid, session_token: tok }),
+            });
+            if (!res.ok) {
+                clearLastGame();
+                let msg = 'Could not rejoin — room may no longer exist.';
+                try {
+                    const body = await res.json();
+                    if (body.detail) msg = typeof body.detail === 'string' ? body.detail : msg;
+                } catch { /* ignore */ }
+                setError(msg);
+                setIsConnecting(false);
+                setTimeout(() => setError(null), 6000);
+                return;
+            }
+            const data = await res.json();
+            setRoomId(data.room_id);
+            setSessionToken(data.session_token);
+            setDisplayName(data.display_name);
+            saveSession(data.room_id, data.session_token, data.display_name);
+            const statusScreenMap = {
+                lobby: 'lobby',
+                setup: 'setup',
+                in_progress: 'game',
+                finished: 'result',
+            };
+            setActiveScreen(statusScreenMap[data.game_status] || 'lobby');
+            connectWebSocket(data.room_id, data.session_token);
+        } catch (e) {
+            setError('Rejoin failed: ' + e.message);
+            setIsConnecting(false);
+            setTimeout(() => setError(null), 6000);
+        }
     };
 
     return (
         <GameContext.Provider value={{
-            gameState, activeScreen, setActiveScreen, isConnecting,
-            createRoom, joinRoom, sendEvent, leaveRoom,
+            gameState, activeScreen, setActiveScreen, isConnecting, isReconnecting,
+            createRoom, joinRoom, sendEvent, leaveRoom, clearLastGame, rejoinFromLastGame, exitToHomeAfterGame,
             roomId, sessionToken, displayName, error, setError,
             chat, setChat, reactions, setReactions,
             showExitConfirm, setShowExitConfirm

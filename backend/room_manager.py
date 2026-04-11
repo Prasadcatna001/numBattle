@@ -104,3 +104,27 @@ def assign_team(room_id: str, admin_socket_id: str, target_socket_id: str, team:
             
     room.last_active = int(time.time())
     return True
+
+
+def sync_auto_leaders_two_player(room: RoomState) -> bool:
+    """
+    If exactly two rostered players are split 1v1 (one on A, one on B), each becomes
+    their team's leader. Used in lobby and during active game when applicable.
+    """
+    on_teams = [p for p in room.players if p.team in ("A", "B")]
+    if len(on_teams) != 2:
+        return False
+    a_side = [p for p in on_teams if p.team == "A"]
+    b_side = [p for p in on_teams if p.team == "B"]
+    if len(a_side) != 1 or len(b_side) != 1:
+        return False
+    a_tok = a_side[0].session_token
+    b_tok = b_side[0].session_token
+    changed = False
+    if room.teams["A"].leader_id != a_tok:
+        room.teams["A"].leader_id = a_tok
+        changed = True
+    if room.teams["B"].leader_id != b_tok:
+        room.teams["B"].leader_id = b_tok
+        changed = True
+    return changed

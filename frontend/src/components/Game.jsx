@@ -15,7 +15,9 @@ export default function Game() {
 
     const isMyTurn = myTeam && gameState.game.turn === myTeam;
     const isLeader = myTeam && gameState.teams[myTeam]?.leader_id === sessionToken;
-    const leaderName = myTeam ? gameState.players.find(p => p.socket_id === gameState.teams[myTeam]?.leader_id)?.display_name : '';
+    // leader_id is stored as session_token in backend; look up by session_token field
+    const leaderPlayer = myTeam ? gameState.players.find(p => p.session_token === gameState.teams[myTeam]?.leader_id) : null;
+    const leaderName = leaderPlayer?.display_name || gameState.players.find(p => p.socket_id === gameState.teams[myTeam]?.leader_id)?.display_name || 'Unknown';
     const oppTeam = myTeam === 'A' ? 'B' : 'A';
 
     const handleKey = (num) => {
@@ -134,7 +136,9 @@ export default function Game() {
                                         <tr key={idx}>
                                             <td style={{color:'var(--ink3)',fontSize:'12px', width: '20px'}}>{idx + 1}.</td>
                                             <td><span className="gm" style={{whiteSpace: 'nowrap'}}>{h.guess.split('').join(' ')}</span></td>
-                                            <td><span style={{fontSize:'12px', fontWeight:500, color:'var(--ink2)', whiteSpace: 'nowrap'}}>{h.result}</span></td>
+                                            <td><span style={{fontSize:'12px', fontWeight:600, color:'var(--ink2)', whiteSpace: 'nowrap', fontFamily:'var(--mono)'}}>{
+                                                h.result
+                                            }</span></td>
                                             <td className="pp">+{h.points}</td>
                                         </tr>
                                     ))}

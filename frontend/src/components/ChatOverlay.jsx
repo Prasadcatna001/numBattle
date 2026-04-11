@@ -16,19 +16,40 @@ export default function ChatOverlay() {
     }, [chat, isOpen, activeTab]);
 
     useEffect(() => {
-        if (chat.length > 0) {
-            const lastMsg = chat[chat.length - 1];
-            if (!isOpen && lastMsg.sender !== displayName) {
-                setUnreadMsg(lastMsg);
-                const timer = setTimeout(() => setUnreadMsg(null), 4000);
-                return () => clearTimeout(timer);
-            }
+        if (chat.length === 0 || !gameState?.players) return;
+        const lastMsg = chat[chat.length - 1];
+        const teamTabVisible = (() => {
+            let t = null;
+            gameState.players.forEach((p) => {
+                if (p.socket_id === sessionToken) t = p.team;
+            });
+            if (t !== 'A' && t !== 'B') return false;
+            return gameState.players.filter((p) => p.team === t).length >= 2;
+        })();
+        const unreadRelevant =
+            lastMsg.channel === 'global' ||
+            ((lastMsg.channel || 'team') === 'team' && teamTabVisible);
+        if (!isOpen && lastMsg.sender !== displayName && unreadRelevant) {
+            setUnreadMsg(lastMsg);
+            const timer = setTimeout(() => setUnreadMsg(null), 4000);
+            return () => clearTimeout(timer);
         }
-    }, [chat, isOpen, displayName]);
+    }, [chat, isOpen, displayName, gameState, sessionToken]);
 
     useEffect(() => {
         if(isOpen) setUnreadMsg(null);
     }, [isOpen]);
+
+    useEffect(() => {
+        if (!gameState?.players || !sessionToken) return;
+        let myTeam = null;
+        gameState.players.forEach((p) => {
+            if (p.socket_id === sessionToken) myTeam = p.team;
+        });
+        const count = myTeam ? gameState.players.filter((p) => p.team === myTeam).length : 0;
+        const show = (myTeam === 'A' || myTeam === 'B') && count >= 2;
+        if (!show && activeTab === 'team') setActiveTab('global');
+    }, [gameState, sessionToken, activeTab]);
 
     if (!gameState) return null;
 
@@ -38,8 +59,12 @@ export default function ChatOverlay() {
     });
     if (!myTeam) return null;
 
-    // Unassigned players can only use global chat — auto-switch if needed
-    const effectiveTab = myTeam === 'unassigned' ? 'global' : activeTab;
+    const countOnTeam = (t) => gameState.players.filter((p) => p.team === t).length;
+    // Team chat only when the team has at least two members (1v1 = global only)
+    const showTeamChat = (myTeam === 'A' || myTeam === 'B') && countOnTeam(myTeam) >= 2;
+
+    // Unassigned or solo-on-team: global only
+    const effectiveTab = myTeam === 'unassigned' || !showTeamChat ? 'global' : activeTab;
 
     const handleChat = (e) => {
         e.preventDefault();
@@ -62,10 +87,10 @@ export default function ChatOverlay() {
                             <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '18px', cursor: 'pointer', padding: '0 4px' }}>×</button>
                         </div>
                         <div style={{ display: 'flex', width: '100%', cursor: 'pointer' }}>
-                            {myTeam !== 'unassigned' && (
+                            {showTeamChat && (
                                 <div onClick={() => setActiveTab('team')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: effectiveTab === 'team' ? 700 : 500, color: effectiveTab === 'team' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: effectiveTab === 'team' ? '2px solid #fff' : '2px solid transparent' }}>TEAM CHAT</div>
                             )}
-                            <div onClick={() => setActiveTab('global')} style={{ flex: 1, textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: effectiveTab === 'global' ? 700 : 500, color: effectiveTab === 'global' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: effectiveTab === 'global' ? '2px solid #fff' : '2px solid transparent' }}>GLOBAL CHAT</div>
+                            <div onClick={() => setActiveTab('global')} style={{ flex: showTeamChat ? 1 : 'none', width: showTeamChat ? undefined : '100%', textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: effectiveTab === 'global' ? 700 : 500, color: effectiveTab === 'global' ? '#fff' : 'rgba(255,255,255,0.6)', borderBottom: effectiveTab === 'global' ? '2px solid #fff' : '2px solid transparent' }}>GLOBAL CHAT</div>
                         </div>
                     </div>
                     

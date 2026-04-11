@@ -12,6 +12,11 @@ export default function Lobby() {
     const isAdmin = gameState.admin_id === sessionToken;
     const teamA = gameState.teams["A"].players;
     const teamB = gameState.teams["B"].players;
+    const rostered = gameState.players.filter((p) => p.team === 'A' || p.team === 'B');
+    const isTwoPlayer1v1 =
+        rostered.length === 2 &&
+        rostered.filter((p) => p.team === 'A').length === 1 &&
+        rostered.filter((p) => p.team === 'B').length === 1;
     
     let myTeam = null;
     gameState.players.forEach(p => {
@@ -19,6 +24,10 @@ export default function Lobby() {
             myTeam = p.team;
     });
     
+    const joinTeam = (team) => {
+        sendEvent("join_team", { team });
+    };
+
     const assignTeam = (sockId, team) => {
         sendEvent("assign_team", {session_token: sockId, team});
     };
@@ -39,6 +48,25 @@ export default function Lobby() {
         <div className="scr active">
             <div className="wrap-wide">
               <div className="lobby-l">
+
+                  {/* ── Self-join team picker ─────────────────────────── */}
+                  {myTeam === 'unassigned' && (
+                      <div className="card" style={{ background: 'linear-gradient(135deg, #f0f0ff 0%, #e8e8ff 100%)', marginBottom: '16px', padding: '20px', textAlign: 'center' }}>
+                          <p style={{ fontWeight: 600, fontSize: '15px', color: 'var(--ink)', marginBottom: '6px' }}>Choose your team to get started</p>
+                          <p style={{ fontSize: '13px', color: 'var(--ink3)', marginBottom: '16px' }}>Pick a side — you can be reassigned by the Admin at any time.</p>
+                          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                              <button className="btn" onClick={() => joinTeam('A')} style={{ padding: '10px 28px', fontWeight: 700, fontSize: '14px', background: 'var(--indigo)', color: '#fff', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer' }}>Join Team Alpha (A)</button>
+                              <button className="btn" onClick={() => joinTeam('B')} style={{ padding: '10px 28px', fontWeight: 700, fontSize: '14px', background: '#059669', color: '#fff', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer' }}>Join Team Cipher (B)</button>
+                          </div>
+                      </div>
+                  )}
+                  {myTeam !== 'unassigned' && myTeam !== null && (
+                      <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <span style={{ fontSize: '13px', color: 'var(--ink3)' }}>You are on <strong style={{ color: 'var(--ink)' }}>Team {myTeam === 'A' ? 'Alpha (A)' : 'Cipher (B)'}</strong></span>
+                          <button className="btn btn-g" style={{ fontSize: '11px', padding: '3px 10px' }} onClick={() => joinTeam(myTeam === 'A' ? 'B' : 'A')}>Switch team</button>
+                      </div>
+                  )}
+
                   <div className="lobby-teams">
                     <div className="card">
                       <div className="cp" style={{paddingBottom:0}}>
@@ -55,7 +83,7 @@ export default function Lobby() {
                                 <div className="pname">{p.display_name}</div>
                                 {p.socket_id === gameState.admin_id && <span className="badge bam" style={{fontSize:'10px'}}>Admin</span>}
                                 {p.socket_id === gameState.teams["A"].leader_id && <span title="Team Leader">👑</span>}
-                                {p.socket_id !== gameState.teams["A"].leader_id && (isAdmin || myTeam === "A") && (
+                                {p.socket_id !== gameState.teams["A"].leader_id && !isTwoPlayer1v1 && (isAdmin || myTeam === "A") && (
                                     <button className="btn btn-g" style={{fontSize:'10px',padding:'3px 6px'}} onClick={() => assignLeader(p.socket_id, "A")}>Make Leader</button>
                                 )}
                               </div>
@@ -79,7 +107,7 @@ export default function Lobby() {
                                 <div className="pname">{p.display_name}</div>
                                 {p.socket_id === gameState.admin_id && <span className="badge bam" style={{fontSize:'10px'}}>Admin</span>}
                                 {p.socket_id === gameState.teams["B"].leader_id && <span title="Team Leader">👑</span>}
-                                {p.socket_id !== gameState.teams["B"].leader_id && (isAdmin || myTeam === "B") && (
+                                {p.socket_id !== gameState.teams["B"].leader_id && !isTwoPlayer1v1 && (isAdmin || myTeam === "B") && (
                                     <button className="btn btn-g" style={{fontSize:'10px',padding:'3px 6px'}} onClick={() => assignLeader(p.socket_id, "B")}>Make Leader</button>
                                 )}
                               </div>
