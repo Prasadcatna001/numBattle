@@ -16,6 +16,7 @@ export function GameProvider({ children }) {
     const [error, setError] = useState(null);
     const [activeScreen, setActiveScreen] = useState('home');
     const [isConnecting, setIsConnecting] = useState(false);
+    const [showExitConfirm, setShowExitConfirm] = useState(false);
     
     const ws = useRef(null);
 
@@ -120,12 +121,27 @@ export function GameProvider({ children }) {
         }
     };
 
+    const leaveRoom = () => {
+        // Notify others via backend before disconnecting
+        sendEvent("leave_room", {});
+        if (ws.current) ws.current.close();
+        ws.current = null;
+        setGameState(null);
+        setRoomId(null);
+        setSessionToken(null);
+        setDisplayName("");
+        setChat([]);
+        setActiveScreen('home');
+        setShowExitConfirm(false);
+    };
+
     return (
         <GameContext.Provider value={{
             gameState, activeScreen, setActiveScreen, isConnecting,
-            createRoom, joinRoom, sendEvent,
+            createRoom, joinRoom, sendEvent, leaveRoom,
             roomId, sessionToken, displayName, error, setError,
-            chat, setChat, reactions, setReactions
+            chat, setChat, reactions, setReactions,
+            showExitConfirm, setShowExitConfirm
         }}>
             {children}
         </GameContext.Provider>

@@ -8,20 +8,54 @@ import Result from './components/Result';
 import ChatOverlay from './components/ChatOverlay';
 import './index.css';
 
+function ExitConfirmModal() {
+    const { leaveRoom, setShowExitConfirm } = useGame();
+    return (
+        <div style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
+            zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center'
+        }}>
+            <div className="card" style={{ padding: '32px', maxWidth: '360px', width: '90%', textAlign: 'center', boxShadow: 'var(--sh2)' }}>
+                <div style={{ fontSize: '36px', marginBottom: '12px' }}>🚪</div>
+                <h2 style={{ margin: '0 0 8px', fontSize: '18px', color: 'var(--ink)' }}>Exit Game?</h2>
+                <p style={{ color: 'var(--ink3)', fontSize: '14px', marginBottom: '24px', lineHeight: 1.5 }}>
+                    You will be removed from the room and the other players will be notified.
+                </p>
+                <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                    <button className="btn btn-g" style={{ padding: '10px 24px' }} onClick={() => setShowExitConfirm(false)}>
+                        Stay
+                    </button>
+                    <button className="btn" style={{ padding: '10px 24px', background: 'var(--red)', color: '#fff', border: 'none', borderRadius: 'var(--r-sm)', cursor: 'pointer', fontWeight: 600 }} onClick={leaveRoom}>
+                        Exit
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function MainApp() {
-    const { activeScreen, setActiveScreen, error, reactions } = useGame();
+    const { activeScreen, error, reactions, showExitConfirm, setShowExitConfirm } = useGame();
+
+    const inGame = ['setup', 'game'].includes(activeScreen);
+    const inLobby = activeScreen === 'lobby';
 
     return (
         <div>
-            {error && <div style={{background: 'var(--red)', color: '#fff', padding: '10px', textAlign: 'center', position: 'fixed', top: 0, width: '100%', zIndex: 9999}}>{error}</div>}
-            
-            <nav className="snav">
-              <div className="nlogo">nb</div>
-              <button className={`nbtn ${activeScreen === 'home' ? 'active' : ''}`} onClick={() => setActiveScreen('home')}>Home</button>
-              <button className={`nbtn ${activeScreen === 'lobby' ? 'active' : ''}`} onClick={() => setActiveScreen('lobby')}>Lobby</button>
-              <button className={`nbtn ${activeScreen === 'setup' ? 'active' : ''}`} onClick={() => setActiveScreen('setup')}>Setup</button>
-              <button className={`nbtn ${activeScreen === 'game' ? 'active' : ''}`} onClick={() => setActiveScreen('game')}>Game</button>
-              <button className={`nbtn ${activeScreen === 'result' ? 'active' : ''}`} onClick={() => setActiveScreen('result')}>Result</button>
+            {error && <div style={{ background: 'var(--red)', color: '#fff', padding: '10px', textAlign: 'center', position: 'fixed', top: 0, width: '100%', zIndex: 9999 }}>{error}</div>}
+
+            {/* Minimal header — just logo + optional exit */}
+            <nav className="snav" style={{ justifyContent: 'space-between' }}>
+                <div className="nlogo">nb</div>
+                {inGame && (
+                    <button
+                        className="btn btn-g"
+                        style={{ fontSize: '13px', padding: '6px 16px', color: 'var(--red)', borderColor: 'var(--red)' }}
+                        onClick={() => setShowExitConfirm(true)}
+                    >
+                        Exit Game
+                    </button>
+                )}
             </nav>
 
             {activeScreen === 'home' && <Home />}
@@ -31,6 +65,8 @@ function MainApp() {
             {activeScreen === 'result' && <Result />}
 
             {activeScreen !== 'home' && <ChatOverlay />}
+
+            {showExitConfirm && <ExitConfirmModal />}
 
             {reactions && reactions.map(r => (
                 <div key={r.id} style={{

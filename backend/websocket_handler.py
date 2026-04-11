@@ -76,7 +76,32 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
             event_type = data.get("type")
             payload = data.get("payload", {})
             
-            if event_type == "assign_team":
+            if event_type == "leave_room":
+                # Broadcast exit message to room's global chat before disconnecting
+                for p in room.players:
+                    if p.connected and p.session_token in CONNECTIONS:
+                        try:
+                            await CONNECTIONS[p.session_token].send_json({
+                                "type": "chat",
+                                "channel": "global",
+                                "sender": "🔔 System",
+                                "message": f"{player.display_name} has left the room."
+                            })
+                        except: pass
+                # Remove the player from the room
+                room.players = [p for p in room.players if p.session_token != session_token]
+                for t in ["A", "B"]:
+                    if player.display_name in room.teams[t].players:
+                        room.teams[t].players.remove(player.display_name)
+                    if room.teams[t].leader_id == session_token:
+                        room.teams[t].leader_id = None
+                if session_token in CONNECTIONS:
+                    del CONNECTIONS[session_token]
+                await send_state_to_room(room_id)
+                await websocket.close()
+                return
+
+            elif event_type == "assign_team":
                 if room.admin_id == session_token:
                     target_token = payload.get("session_token") # Actually socket_id = session_token in our map
                     target_team = payload.get("team")

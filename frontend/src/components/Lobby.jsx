@@ -2,7 +2,7 @@ import React from 'react';
 import { useGame } from '../GameContext';
 
 export default function Lobby() {
-    const { gameState, roomId, sessionToken, sendEvent, setActiveScreen, isConnecting } = useGame();
+    const { gameState, roomId, sessionToken, sendEvent, leaveRoom, isConnecting } = useGame();
 
     if (!gameState) {
         if (isConnecting) return <div className="scr active"><div className="wrap"><p style={{textAlign:'center'}}>Connecting to server...</p></div></div>;
@@ -119,6 +119,13 @@ export default function Lobby() {
                       <div className="cfrow"><span className="cfl">Guess time</span><select className="sel-sm" style={{width:'80px'}} disabled={!isAdmin}><option>45s</option></select></div>
                     </div>
                     {isAdmin && <button className="btn btn-p btn-full" style={{padding:'14px'}} onClick={startGame} disabled={!gameState.teams["A"].leader_id || !gameState.teams["B"].leader_id}>Start setup phase</button>}
+                    <button
+                        className="btn btn-full"
+                        style={{ padding: '12px', marginTop: '8px', color: 'var(--red)', border: '1px solid var(--red)', background: 'transparent', cursor: 'pointer', borderRadius: 'var(--r-sm)', fontWeight: 600, fontSize: '14px' }}
+                        onClick={leaveRoom}
+                    >
+                        🚪 Leave this room
+                    </button>
                   </div>
               </div>
             </div>
