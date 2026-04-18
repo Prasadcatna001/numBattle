@@ -57,11 +57,8 @@ async def bg_timer_loop():
                             elif now - _solo_inactive_since[key] >= FORFEIT_THRESHOLD:
                                 # End game — opponent wins by forfeit
                                 opp = "B" if team == "A" else "A"
-                                room.game.status = "finished"
-                                room.game.winner = opp
-                                room.game.forfeit_reason = (
-                                    f"Team {team} forfeited — all players went inactive."
-                                )
+                                reason = f"Team {team} forfeited — all players went inactive."
+                                rm.end_game(room, opp, reason)
                                 _solo_inactive_since.pop(key, None)
                                 changed = True
                                 await websocket_handler.broadcast_to_room(room_id, {

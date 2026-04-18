@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
+import { getLocalItem, setLocalItem, removeLocalItem } from './db';
 
 const GameContext = createContext();
 
@@ -34,20 +35,20 @@ export function GameProvider({ children }) {
     }
     const WS_BASE_URL = BASE_URL.replace(/^http/, "ws");
 
-    const saveSession = (roomId, sessionToken, displayName) => {
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ roomId, sessionToken, displayName }));
+    const saveSession = async (roomId, sessionToken, displayName) => {
+        await setLocalItem(SESSION_KEY, JSON.stringify({ roomId, sessionToken, displayName }));
     };
 
-    const clearSession = () => {
-        localStorage.removeItem(SESSION_KEY);
+    const clearSession = async () => {
+        await removeLocalItem(SESSION_KEY);
     };
 
-    const saveLastGame = (roomId, sessionToken, displayName, team) => {
-        localStorage.setItem(LAST_GAME_KEY, JSON.stringify({ roomId, sessionToken, displayName, team }));
+    const saveLastGame = async (roomId, sessionToken, displayName, team) => {
+        await setLocalItem(LAST_GAME_KEY, JSON.stringify({ roomId, sessionToken, displayName, team }));
     };
 
-    const clearLastGame = () => {
-        localStorage.removeItem(LAST_GAME_KEY);
+    const clearLastGame = async () => {
+        await removeLocalItem(LAST_GAME_KEY);
     };
 
     const connectWebSocket = (room_id, session_token, currentDisplayName) => {
@@ -143,14 +144,16 @@ export function GameProvider({ children }) {
 
     // ─── Auto-reconnect on page load / refresh ───────────────────────────────
     useEffect(() => {
-        const stored = localStorage.getItem(SESSION_KEY);
-        if (!stored) return;
-
-        const { roomId: savedRoomId, sessionToken: savedToken, displayName: savedName } = JSON.parse(stored);
-        if (!savedRoomId || !savedToken) return;
-
         let cancelled = false;
-        setIsReconnecting(true);
+
+        async function initReconnect() {
+            const stored = await getLocalItem(SESSION_KEY);
+            if (!stored) return;
+
+            const { roomId: savedRoomId, sessionToken: savedToken, displayName: savedName } = JSON.parse(stored);
+            if (!savedRoomId || !savedToken) return;
+
+            setIsReconnecting(true);
 
         fetch(`${BASE_URL}/api/room/reconnect`, {
             method: "POST",
@@ -183,6 +186,9 @@ export function GameProvider({ children }) {
                 clearSession();
                 setIsReconnecting(false);
             });
+        }
+        
+        initReconnect();
 
         return () => {
             cancelled = true;
@@ -307,7 +313,7 @@ export function GameProvider({ children }) {
     };
 
     const rejoinFromLastGame = async () => {
-        const raw = localStorage.getItem(LAST_GAME_KEY);
+        const raw = await getLocalItem(LAST_GAME_KEY);
         if (!raw) {
             setError('No saved last game to rejoin.');
             setTimeout(() => setError(null), 4000);
@@ -376,7 +382,8 @@ export function GameProvider({ children }) {
             createRoom, joinRoom, sendEvent, leaveRoom, clearLastGame, rejoinFromLastGame, exitToHomeAfterGame,
             roomId, sessionToken, displayName, error, setError,
             chat, setChat, reactions, setReactions,
-            showExitConfirm, setShowExitConfirm
+            showExitConfirm, setShowExitConfirm,
+            connectWebSocket, saveSession, setRoomId, setSessionToken, setDisplayName
         }}>
             {children}
         </GameContext.Provider>

@@ -1,11 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { GameProvider, useGame } from './GameContext';
+import { AuthProvider, useAuth } from './AuthContext';
+import { GlobalProvider } from './GlobalContext';
 import Home from './components/Home';
 import Lobby from './components/Lobby';
 import Setup from './components/Setup';
 import Game from './components/Game';
 import Result from './components/Result';
 import ChatOverlay from './components/ChatOverlay';
+import Login from './components/Login';
+import Signup from './components/Signup';
+import Profile from './components/Profile';
 import './index.css';
 
 function ExitConfirmModal() {
@@ -40,6 +45,10 @@ function ExitConfirmModal() {
 
 function MainApp() {
     const { activeScreen, error, reactions, showExitConfirm, setShowExitConfirm, isReconnecting, gameState } = useGame();
+    const { user, isAuthLoading, logout } = useAuth();
+    
+    const [authScreen, setAuthScreen] = useState(null); // 'login', 'signup', or null
+    const [showProfile, setShowProfile] = useState(false);
 
     const inGame = ['setup', 'game'].includes(activeScreen);
 
@@ -60,23 +69,58 @@ function MainApp() {
 
             {/* Minimal header — just logo + optional exit */}
             <nav className="snav" style={{ justifyContent: 'space-between' }}>
-                <div className="nlogo">nb</div>
-                {inGame && (
-                    <button
-                        className="btn btn-g"
-                        style={{ fontSize: '13px', padding: '6px 16px', color: 'var(--red)', borderColor: 'var(--red)' }}
-                        onClick={() => setShowExitConfirm(true)}
-                    >
-                        Exit Game
-                    </button>
-                )}
+                <div className="nlogo" onClick={() => setAuthScreen(null)} style={{cursor: 'pointer'}}>nb</div>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    {inGame ? (
+                        <button
+                            className="btn btn-g"
+                            style={{ fontSize: '13px', padding: '6px 16px', color: 'var(--red)', borderColor: 'var(--red)' }}
+                            onClick={() => setShowExitConfirm(true)}
+                        >
+                            Exit Game
+                        </button>
+                    ) : (
+                        user ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div 
+                                    onClick={() => setShowProfile(true)}
+                                    style={{ fontSize: '13px', color: 'var(--ink)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--surface)', padding: '4px 10px', borderRadius: '20px', border: '1px solid var(--border)' }}
+                                >
+                                    <span style={{ fontSize: '16px' }}>{user.avatar && user.avatar !== 'default' ? user.avatar : '🤖'}</span>
+                                    <strong>{user.display_name}</strong>
+                                </div>
+                                <button className="btn btn-g" style={{ fontSize: '12px', padding: '4px 10px' }} onClick={logout}>Logout</button>
+                            </div>
+                        ) : (
+                            !authScreen && (
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button className="btn btn-g" style={{ fontSize: '13px', padding: '4px 12px' }} onClick={() => setAuthScreen('login')}>Log in</button>
+                                    <button className="btn btn-p" style={{ fontSize: '13px', padding: '4px 12px' }} onClick={() => setAuthScreen('signup')}>Sign up</button>
+                                </div>
+                            )
+                        )
+                    )}
+                </div>
             </nav>
 
-            {activeScreen === 'home' && <Home />}
-            {activeScreen === 'lobby' && <Lobby />}
-            {activeScreen === 'setup' && <Setup />}
-            {activeScreen === 'game' && <Game />}
-            {activeScreen === 'result' && <Result />}
+            {isAuthLoading && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
+                    <div style={{ fontSize: '24px' }}>Loading...</div>
+                </div>
+            )}
+
+            {/* Profile Modal */}
+            {showProfile && <Profile onClose={() => setShowProfile(false)} />}
+
+
+            {!isAuthLoading && authScreen === 'login' && <Login onBack={setAuthScreen} />}
+            {!isAuthLoading && authScreen === 'signup' && <Signup onBack={setAuthScreen} />}
+
+            {!isAuthLoading && !authScreen && activeScreen === 'home' && <Home />}
+            {!isAuthLoading && !authScreen && activeScreen === 'lobby' && <Lobby />}
+            {!isAuthLoading && !authScreen && activeScreen === 'setup' && <Setup />}
+            {!isAuthLoading && !authScreen && activeScreen === 'game' && <Game />}
+            {!isAuthLoading && !authScreen && activeScreen === 'result' && <Result />}
 
             {activeScreen !== 'home' && gameState?.config?.chat_enabled !== false && <ChatOverlay />}
 
@@ -108,9 +152,13 @@ function MainApp() {
 
 function App() {
     return (
-        <GameProvider>
-            <MainApp />
-        </GameProvider>
+        <AuthProvider>
+            <GameProvider>
+                <GlobalProvider>
+                    <MainApp />
+                </GlobalProvider>
+            </GameProvider>
+        </AuthProvider>
     );
 }
 

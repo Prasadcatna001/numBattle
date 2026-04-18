@@ -256,8 +256,7 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                             )
                             
                             if p_cnt == 4:
-                                room.game.status = "finished"
-                                room.game.winner = player.team
+                                room_manager.end_game(room, player.team)
                             else:
                                 if room.game.turn == "A":
                                     room.game.turn = "B"
@@ -312,8 +311,7 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                         if our_secret and game_engine.detect_secret_leak(our_secret, msg):
                             # The player leaked their team's secret! Assign win to opposite team immediately.
                             opp_team = "B" if player.team == "A" else "A"
-                            room.game.status = "finished"
-                            room.game.winner = opp_team
+                            room_manager.end_game(room, opp_team)
                             await send_state_to_room(room_id)
                             
                             # Announce the leak to the room
