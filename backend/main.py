@@ -50,6 +50,8 @@ async def reconnect_room(req: ReconnectRequest):
     player = next((p for p in room.players if p.session_token == req.session_token), None)
     if not player:
         raise HTTPException(status_code=404, detail="Session not found in this room")
+    if room.game.status != "lobby" and player.team not in ["A", "B"]:
+        raise HTTPException(status_code=403, detail="Game has already started")
     out = {
         "room_id": room.room_id,
         "session_token": player.session_token,

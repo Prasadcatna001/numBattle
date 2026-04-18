@@ -50,7 +50,7 @@ export function GameProvider({ children }) {
         localStorage.removeItem(LAST_GAME_KEY);
     };
 
-    const connectWebSocket = (room_id, session_token) => {
+    const connectWebSocket = (room_id, session_token, currentDisplayName) => {
         wsGenRef.current += 1;
         const gen = wsGenRef.current;
 
@@ -109,6 +109,19 @@ export function GameProvider({ children }) {
             } else if (data.type === "error") {
                 setError(data.message);
                 setTimeout(() => setError(null), 5000);
+            } else if (data.type === "kicked") {
+                setError(data.message || "You have been removed from the room.");
+                setTimeout(() => setError(null), 6000);
+                saveLastGame(room_id, session_token, currentDisplayName, "unassigned");
+                tearDownWebSocket();
+                setGameState(null);
+                setRoomId(null);
+                setSessionToken(null);
+                setDisplayName('');
+                setChat([]);
+                setActiveScreen('home');
+                setShowExitConfirm(false);
+                clearSession();
             }
         };
 
@@ -161,7 +174,7 @@ export function GameProvider({ children }) {
                     finished: 'result',
                 };
                 setActiveScreen(statusScreenMap[data.game_status] || 'lobby');
-                connectWebSocket(data.room_id, data.session_token);
+                connectWebSocket(data.room_id, data.session_token, data.display_name);
                 setIsReconnecting(false);
             })
             .catch((err) => {
@@ -189,7 +202,7 @@ export function GameProvider({ children }) {
             setSessionToken(data.session_token);
             setDisplayName(name);
             saveSession(data.room_id, data.session_token, name);
-            connectWebSocket(data.room_id, data.session_token);
+            connectWebSocket(data.room_id, data.session_token, name);
             setActiveScreen("lobby");
         } catch (e) {
             setError("Failed to create room: " + e.message);
@@ -214,7 +227,7 @@ export function GameProvider({ children }) {
             setSessionToken(data.session_token);
             setDisplayName(name);
             saveSession(data.room_id, data.session_token, name);
-            connectWebSocket(data.room_id, data.session_token);
+            connectWebSocket(data.room_id, data.session_token, name);
             setActiveScreen("lobby");
         } catch (e) {
             setError("Failed to join room: " + e.message);
@@ -342,7 +355,7 @@ export function GameProvider({ children }) {
                 finished: 'result',
             };
             setActiveScreen(statusScreenMap[data.game_status] || 'lobby');
-            connectWebSocket(data.room_id, data.session_token);
+            connectWebSocket(data.room_id, data.session_token, data.display_name);
         } catch (e) {
             setError('Rejoin failed: ' + e.message);
             setIsConnecting(false);

@@ -5,18 +5,24 @@ export default function ChatOverlay() {
     const { chat, sendEvent, displayName, gameState, sessionToken } = useGame();
     const [isOpen, setIsOpen] = useState(false);
     const [msg, setMsg] = useState("");
-    const [unreadMsg, setUnreadMsg] = useState(null);
+    const [unreadPopupMsg, setUnreadPopupMsg] = useState(null);
+    const [hasUnread, setHasUnread] = useState(false);
     const [activeTab, setActiveTab] = useState("team"); // "team" or "global"
     const endRef = useRef(null);
+    const lastSeenCount = useRef(0);
 
     useEffect(() => {
-        if(isOpen && endRef.current) {
-            endRef.current.scrollIntoView({ behavior: 'smooth' });
+        if(isOpen) {
+            if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth' });
+            lastSeenCount.current = chat.length;
+            setHasUnread(false);
+            setUnreadPopupMsg(null);
         }
     }, [chat, isOpen, activeTab]);
 
     useEffect(() => {
-        if (chat.length === 0 || !gameState?.players) return;
+        if (chat.length === 0 || chat.length <= lastSeenCount.current || !gameState?.players) return;
+        
         const lastMsg = chat[chat.length - 1];
         const teamTabVisible = (() => {
             let t = null;
@@ -26,19 +32,26 @@ export default function ChatOverlay() {
             if (t !== 'A' && t !== 'B') return false;
             return gameState.players.filter((p) => p.team === t).length >= 2;
         })();
+        
         const unreadRelevant =
             lastMsg.channel === 'global' ||
             ((lastMsg.channel || 'team') === 'team' && teamTabVisible);
+            
         if (!isOpen && lastMsg.sender !== displayName && unreadRelevant) {
-            setUnreadMsg(lastMsg);
-            const timer = setTimeout(() => setUnreadMsg(null), 4000);
-            return () => clearTimeout(timer);
+            // Only show the pop-in bubble once per unread batch
+            if (!hasUnread) {
+                setUnreadPopupMsg(lastMsg);
+                const timer = setTimeout(() => setUnreadPopupMsg(null), 4000);
+                // Can't easily use clearTimeout due to batch updates, but safe because component unmount/re-renders are rare here.
+            }
+            setHasUnread(true);
+            lastSeenCount.current = chat.length;
+        } else {
+            // Even if not relevant (e.g. system join/leave on global while we don't care), 
+            // or we sent it ourselves, keep lastSeen track updated
+            lastSeenCount.current = chat.length;
         }
-    }, [chat, isOpen, displayName, gameState, sessionToken]);
-
-    useEffect(() => {
-        if(isOpen) setUnreadMsg(null);
-    }, [isOpen]);
+    }, [chat, isOpen, displayName, gameState, sessionToken, hasUnread]);
 
     useEffect(() => {
         if (!gameState?.players || !sessionToken) return;
@@ -133,7 +146,7 @@ export default function ChatOverlay() {
             )}
             
             <div style={{ position: 'relative' }}>
-                {!isOpen && unreadMsg && (
+                {!isOpen && unreadPopupMsg && (
                     <div style={{
                         position: 'absolute',
                         right: '100%',
@@ -150,12 +163,12 @@ export default function ChatOverlay() {
                         animation: 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
                         pointerEvents: 'none',
                     }}>
-                        <div style={{fontSize: '11px', opacity: 0.8, fontWeight: 700, marginBottom: '2px', color: 'var(--indigo)'}}>{unreadMsg.channel === 'global' ? `[GLOBAL] ${unreadMsg.sender}` : unreadMsg.sender}</div>
-                        <div style={{whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{unreadMsg.message}</div>
+                        <div style={{fontSize: '11px', opacity: 0.8, fontWeight: 700, marginBottom: '2px', color: 'var(--indigo)'}}>{unreadPopupMsg.channel === 'global' ? `[GLOBAL] ${unreadPopupMsg.sender}` : unreadPopupMsg.sender}</div>
+                        <div style={{whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{unreadPopupMsg.message}</div>
                     </div>
                 )}
                 <button onClick={() => setIsOpen(!isOpen)} style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'var(--indigo)', color: '#fff', border: 'none', fontSize: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(67,56,202,0.4)', cursor: 'pointer', transition: 'transform 0.2s', zIndex: 1001 }}>
-                    💬 {(!isOpen && unreadMsg) && <span style={{position:'absolute', top:'-2px', right:'-2px', background:'var(--red)', width:'12px', height:'12px', borderRadius:'50%', border:'2px solid var(--bg)'}}></span>}
+                    💬 {(!isOpen && hasUnread) && <span style={{position:'absolute', top:'-2px', right:'-2px', background:'var(--red)', width:'12px', height:'12px', borderRadius:'50%', border:'2px solid var(--bg)'}}></span>}
                 </button>
             </div>
             <style>{`

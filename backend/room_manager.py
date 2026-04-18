@@ -40,15 +40,20 @@ def join_room(room_id: str, socket_id: str, display_name: str) -> Tuple[Optional
     if not room:
         return None, None, "Room not found"
     
-    for p in room.players:
-        if p.display_name == display_name:
-            if not p.connected:
-                p.connected = True
-                p.socket_id = socket_id
-                room.last_active = int(time.time())
-                return room, p.session_token, None
-            else:
-                return None, None, "Name already taken in this room"
+    existing = next((p for p in room.players if p.display_name == display_name), None)
+    
+    if room.game.status != "lobby":
+        if not existing or existing.team not in ["A", "B"]:
+            return None, None, "Game has already started"
+
+    if existing:
+        if not existing.connected:
+            existing.connected = True
+            existing.socket_id = socket_id
+            room.last_active = int(time.time())
+            return room, existing.session_token, None
+        else:
+            return None, None, "Name already taken in this room"
             
     if len(room.players) >= 10:
         return None, None, "Room is full"
