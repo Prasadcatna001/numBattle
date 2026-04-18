@@ -150,7 +150,7 @@ export default function Lobby() {
                     <button
                         className="btn btn-full"
                         style={{ padding: '12px', marginTop: '8px', color: 'var(--red)', border: '1px solid var(--red)', background: 'transparent', cursor: 'pointer', borderRadius: 'var(--r-sm)', fontWeight: 600, fontSize: '14px' }}
-                        onClick={leaveRoom}
+                        onClick={() => leaveRoom(myTeam)}
                     >
                         🚪 Leave this room
                     </button>
