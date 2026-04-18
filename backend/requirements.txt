@@ -1,5 +1,42 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0.post1
-pydantic==2.4.2
+# NumBattle Backend Dependencies
+# Generated from installed packages in venv
+
+# Web Framework
+fastapi==0.124.4
+uvicorn==0.33.0
+starlette==0.44.0
+websockets==13.1
+
+# Data Validation
+pydantic==2.10.6
+pydantic_core==2.27.2
+annotated-types==0.7.0
+
+# Authentication
 PyJWT==2.8.0
-passlib[bcrypt]==1.7.4
+passlib==1.7.4
+bcrypt==5.0.0
+
+# Database (SQLAlchemy ORM + PostgreSQL/SQLite)
+SQLAlchemy==2.0.49
+pg8000==1.31.2
+greenlet==3.1.1
+
+# pg8000 dependencies
+scramp==1.4.6
+asn1crypto==1.5.1
+python-dateutil==2.9.0.post0
+six==1.17.0
+
+# Environment & Config
+python-dotenv==1.0.1
+
+# Async / Utilities
+anyio==4.5.2
+sniffio==1.3.1
+idna==3.11
+h11==0.16.0
+click==8.1.8
+colorama==0.4.6
+typing_extensions==4.13.2
+exceptiongroup==1.3.1
