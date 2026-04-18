@@ -76,39 +76,40 @@ async def bg_timer_loop():
                             _solo_inactive_since.pop(key, None)
 
                 # ── Existing countdown timer logic ─────────────────────────────
-                if room.game.status == "setup":
-                    if room.game.time_remaining > 0:
-                        room.game.time_remaining -= 5
-                        if room.game.time_remaining < 0:
-                            room.game.time_remaining = 0
-                        changed = True
-                        if room.game.time_remaining == 0:
-                            for team in ["A", "B"]:
-                                if not room.teams[team].secret:
-                                    nums = ['1','2','3','4','5','6','7','8','9']
-                                    random.shuffle(nums)
-                                    room.teams[team].secret = "".join(nums[:4])
-                                    room.game.scores[team] -= 2
-                            room.game.status = "in_progress"
-                            room.game.round = 1
-                            room.game.turn = "A"
-                            room.game.time_remaining = room.config.guess_time
-
-                elif room.game.status == "in_progress":
-                    if room.game.time_remaining > 0:
-                        room.game.time_remaining -= 5
-                        if room.game.time_remaining < 0:
-                            room.game.time_remaining = 0
-                        changed = True
-                        if room.game.time_remaining == 0:
-                            opp = "B" if room.game.turn == "A" else "A"
-                            room.game.scores[opp] += 2
-                            if room.game.turn == "A":
-                                room.game.turn = "B"
-                            else:
+                if room.config.timers_enabled:
+                    if room.game.status == "setup":
+                        if room.game.time_remaining > 0:
+                            room.game.time_remaining -= 5
+                            if room.game.time_remaining < 0:
+                                room.game.time_remaining = 0
+                            changed = True
+                            if room.game.time_remaining == 0:
+                                for team in ["A", "B"]:
+                                    if not room.teams[team].secret:
+                                        nums = ['1','2','3','4','5','6','7','8','9']
+                                        random.shuffle(nums)
+                                        room.teams[team].secret = "".join(nums[:4])
+                                        room.game.scores[team] -= 2
+                                room.game.status = "in_progress"
+                                room.game.round = 1
                                 room.game.turn = "A"
-                                room.game.round += 1
-                            room.game.time_remaining = room.config.guess_time
+                                room.game.time_remaining = room.config.guess_time
+
+                    elif room.game.status == "in_progress":
+                        if room.game.time_remaining > 0:
+                            room.game.time_remaining -= 5
+                            if room.game.time_remaining < 0:
+                                room.game.time_remaining = 0
+                            changed = True
+                            if room.game.time_remaining == 0:
+                                opp = "B" if room.game.turn == "A" else "A"
+                                room.game.scores[opp] += 2
+                                if room.game.turn == "A":
+                                    room.game.turn = "B"
+                                else:
+                                    room.game.turn = "A"
+                                    room.game.round += 1
+                                room.game.time_remaining = room.config.guess_time
 
                 if changed:
                     room_manager.sync_auto_leaders_two_player(room)

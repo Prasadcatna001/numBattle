@@ -178,6 +178,18 @@ export default function Lobby() {
                                       background: gameState.config?.timers_enabled === false ? 'var(--red)' : 'transparent',
                                       color: gameState.config?.timers_enabled === false ? '#fff' : 'var(--ink3)',
                                       cursor: isAdmin ? 'pointer' : 'default'}}
+                      <div className="cfrow" style={{marginBottom: '8px'}}>
+                          <span className="cfl">Timers</span>
+                          <div style={{display:'inline-flex', background:'rgba(255,255,255,0.05)', borderRadius:'20px', padding:'2px', border:'1px solid var(--border)'}}>
+                              <button 
+                                  className="btn" 
+                                  style={{padding:'4px 12px', fontSize:'12px', borderRadius:'18px', border:'none', background: gameState.config?.timers_enabled !== false ? 'var(--indigo)' : 'transparent', color: gameState.config?.timers_enabled !== false ? '#fff' : 'var(--ink3)'}}
+                                  onClick={() => isAdmin && sendEvent("update_config", { timers_enabled: true })}
+                                  disabled={!isAdmin}
+                              >On</button>
+                              <button 
+                                  className="btn" 
+                                  style={{padding:'4px 12px', fontSize:'12px', borderRadius:'18px', border:'none', background: gameState.config?.timers_enabled === false ? 'var(--red)' : 'transparent', color: gameState.config?.timers_enabled === false ? '#fff' : 'var(--ink3)'}}
                                   onClick={() => isAdmin && sendEvent("update_config", { timers_enabled: false })}
                                   disabled={!isAdmin}
                               >Off</button>
@@ -190,6 +202,11 @@ export default function Lobby() {
                           <select
                               className="sel-sm"
                               style={{width:'80px', opacity: gameState.config?.timers_enabled === false ? 0.4 : 1}}
+                      <div className="cfrow" style={{marginBottom: '8px'}}>
+                          <span className="cfl" style={{opacity: gameState.config?.timers_enabled === false ? 0.5 : 1}}>Discussion time</span>
+                          <select 
+                              className="sel-sm" 
+                              style={{width:'80px', opacity: gameState.config?.timers_enabled === false ? 0.5 : 1}} 
                               disabled={!isAdmin || gameState.config?.timers_enabled === false}
                               value={gameState.config?.discussion_time || 90}
                               onChange={(e) => sendEvent("update_config", { discussion_time: parseInt(e.target.value) })}
@@ -207,6 +224,11 @@ export default function Lobby() {
                           <select
                               className="sel-sm"
                               style={{width:'80px', opacity: gameState.config?.timers_enabled === false ? 0.4 : 1}}
+                      <div className="cfrow">
+                          <span className="cfl" style={{opacity: gameState.config?.timers_enabled === false ? 0.5 : 1}}>Guess time</span>
+                          <select 
+                              className="sel-sm" 
+                              style={{width:'80px', opacity: gameState.config?.timers_enabled === false ? 0.5 : 1}} 
                               disabled={!isAdmin || gameState.config?.timers_enabled === false}
                               value={gameState.config?.guess_time || 45}
                               onChange={(e) => sendEvent("update_config", { guess_time: parseInt(e.target.value) })}
