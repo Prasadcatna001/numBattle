@@ -180,7 +180,6 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
 
             elif event_type == "update_config":
                 if room.admin_id == session_token and room.game.status == "lobby":
-                    # Update config fields securely 
                     if "timers_enabled" in payload:
                         room.config.timers_enabled = bool(payload["timers_enabled"])
                     if "chat_enabled" in payload:
@@ -189,9 +188,9 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                         room.config.discussion_time = int(payload["discussion_time"])
                     if "guess_time" in payload:
                         room.config.guess_time = int(payload["guess_time"])
+                    await send_state_to_room(room_id)
 
-                    
-
+            elif event_type == "join_team":
                 # Any player can join a team themselves during lobby phase
                 if room.game.status == "lobby":
                     target_team = payload.get("team")
