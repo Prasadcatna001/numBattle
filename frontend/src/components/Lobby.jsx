@@ -158,8 +158,98 @@ export default function Lobby() {
                     </div>
                     <div className="card cp">
                       <p className="sec-title">Game settings</p>
-                      <div className="cfrow"><span className="cfl">Discussion time</span><select className="sel-sm" style={{width:'80px'}} disabled={!isAdmin}><option>90s</option></select></div>
-                      <div className="cfrow"><span className="cfl">Guess time</span><select className="sel-sm" style={{width:'80px'}} disabled={!isAdmin}><option>45s</option></select></div>
+
+                      {/* ── Timers toggle ──────────────────────────────── */}
+                      <div className="cfrow" style={{marginBottom: '10px'}}>
+                          <span className="cfl">Timers</span>
+                          <div style={{display:'inline-flex', background:'rgba(255,255,255,0.05)', borderRadius:'20px', padding:'2px', border:'1px solid var(--border)'}}>
+                              <button
+                                  className="btn"
+                                  style={{padding:'4px 12px', fontSize:'12px', borderRadius:'18px', border:'none',
+                                      background: gameState.config?.timers_enabled !== false ? 'var(--indigo)' : 'transparent',
+                                      color: gameState.config?.timers_enabled !== false ? '#fff' : 'var(--ink3)',
+                                      cursor: isAdmin ? 'pointer' : 'default'}}
+                                  onClick={() => isAdmin && sendEvent("update_config", { timers_enabled: true })}
+                                  disabled={!isAdmin}
+                              >On</button>
+                              <button
+                                  className="btn"
+                                  style={{padding:'4px 12px', fontSize:'12px', borderRadius:'18px', border:'none',
+                                      background: gameState.config?.timers_enabled === false ? 'var(--red)' : 'transparent',
+                                      color: gameState.config?.timers_enabled === false ? '#fff' : 'var(--ink3)',
+                                      cursor: isAdmin ? 'pointer' : 'default'}}
+                                  onClick={() => isAdmin && sendEvent("update_config", { timers_enabled: false })}
+                                  disabled={!isAdmin}
+                              >Off</button>
+                          </div>
+                      </div>
+
+                      {/* ── Discussion time ─────────────────────────────── */}
+                      <div className="cfrow" style={{marginBottom: '8px'}}>
+                          <span className="cfl" style={{opacity: gameState.config?.timers_enabled === false ? 0.4 : 1}}>Discussion time</span>
+                          <select
+                              className="sel-sm"
+                              style={{width:'80px', opacity: gameState.config?.timers_enabled === false ? 0.4 : 1}}
+                              disabled={!isAdmin || gameState.config?.timers_enabled === false}
+                              value={gameState.config?.discussion_time || 90}
+                              onChange={(e) => sendEvent("update_config", { discussion_time: parseInt(e.target.value) })}
+                          >
+                              <option value="30">30s</option>
+                              <option value="60">60s</option>
+                              <option value="90">90s</option>
+                              <option value="120">120s</option>
+                          </select>
+                      </div>
+
+                      {/* ── Guess time ──────────────────────────────────── */}
+                      <div className="cfrow" style={{marginBottom: '10px'}}>
+                          <span className="cfl" style={{opacity: gameState.config?.timers_enabled === false ? 0.4 : 1}}>Guess time</span>
+                          <select
+                              className="sel-sm"
+                              style={{width:'80px', opacity: gameState.config?.timers_enabled === false ? 0.4 : 1}}
+                              disabled={!isAdmin || gameState.config?.timers_enabled === false}
+                              value={gameState.config?.guess_time || 45}
+                              onChange={(e) => sendEvent("update_config", { guess_time: parseInt(e.target.value) })}
+                          >
+                              <option value="15">15s</option>
+                              <option value="30">30s</option>
+                              <option value="45">45s</option>
+                              <option value="60">60s</option>
+                          </select>
+                      </div>
+
+                      {/* ── Divider ─────────────────────────────────────── */}
+                      <div style={{borderTop: '1px solid var(--border)', margin: '4px 0 10px'}} />
+
+                      {/* ── Chat toggle ─────────────────────────────────── */}
+                      <div className="cfrow">
+                          <div>
+                              <span className="cfl">In-game chat</span>
+                              {gameState.config?.chat_enabled === false && (
+                                  <div style={{fontSize:'11px', color:'var(--red)', marginTop:'2px'}}>Chat is disabled — overlay won't appear</div>
+                              )}
+                          </div>
+                          <div style={{display:'inline-flex', background:'rgba(255,255,255,0.05)', borderRadius:'20px', padding:'2px', border:'1px solid var(--border)'}}>
+                              <button
+                                  className="btn"
+                                  style={{padding:'4px 12px', fontSize:'12px', borderRadius:'18px', border:'none',
+                                      background: gameState.config?.chat_enabled !== false ? 'var(--indigo)' : 'transparent',
+                                      color: gameState.config?.chat_enabled !== false ? '#fff' : 'var(--ink3)',
+                                      cursor: isAdmin ? 'pointer' : 'default'}}
+                                  onClick={() => isAdmin && sendEvent("update_config", { chat_enabled: true })}
+                                  disabled={!isAdmin}
+                              >On</button>
+                              <button
+                                  className="btn"
+                                  style={{padding:'4px 12px', fontSize:'12px', borderRadius:'18px', border:'none',
+                                      background: gameState.config?.chat_enabled === false ? 'var(--red)' : 'transparent',
+                                      color: gameState.config?.chat_enabled === false ? '#fff' : 'var(--ink3)',
+                                      cursor: isAdmin ? 'pointer' : 'default'}}
+                                  onClick={() => isAdmin && sendEvent("update_config", { chat_enabled: false })}
+                                  disabled={!isAdmin}
+                              >Off</button>
+                          </div>
+                      </div>
                     </div>
                     {isAdmin && <button className="btn btn-p btn-full" style={{padding:'14px'}} onClick={startGame} disabled={!gameState.teams["A"].leader_id || !gameState.teams["B"].leader_id}>Start setup phase</button>}
                     <button

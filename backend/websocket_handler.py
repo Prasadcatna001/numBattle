@@ -178,6 +178,19 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                     room_manager.sync_auto_leaders_two_player(room)
                     await send_state_to_room(room_id)
 
+            elif event_type == "update_config":
+                if room.admin_id == session_token and room.game.status == "lobby":
+                    # Update config fields securely 
+                    if "timers_enabled" in payload:
+                        room.config.timers_enabled = bool(payload["timers_enabled"])
+                    if "chat_enabled" in payload:
+                        room.config.chat_enabled = bool(payload["chat_enabled"])
+                    if "discussion_time" in payload:
+                        room.config.discussion_time = int(payload["discussion_time"])
+                    if "guess_time" in payload:
+                        room.config.guess_time = int(payload["guess_time"])
+                    await send_state_to_room(room_id)
+
             elif event_type == "join_team":
                 # Any player can join a team themselves during lobby phase
                 if room.game.status == "lobby":
@@ -220,6 +233,7 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                                 room.game.status = "in_progress"
                                 room.game.round = 1
                                 room.game.turn = "A"
+                                room.game.time_remaining = room.config.guess_time
                         await send_state_to_room(room_id)
                         
             elif event_type == "make_guess":
@@ -276,6 +290,10 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                         except: pass
 
             elif event_type == "chat":
+                if not getattr(room.config, "chat_enabled", True):
+                    await websocket.send_json({"type": "error", "message": "Chat is disabled for this game."})
+                    continue
+                    
                 channel = payload.get("channel", "team")
                 
                 if player.team == "unassigned" and channel != "global":

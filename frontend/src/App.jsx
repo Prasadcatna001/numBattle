@@ -39,7 +39,7 @@ function ExitConfirmModal() {
 }
 
 function MainApp() {
-    const { activeScreen, error, reactions, showExitConfirm, setShowExitConfirm, isReconnecting } = useGame();
+    const { activeScreen, error, reactions, showExitConfirm, setShowExitConfirm, isReconnecting, gameState } = useGame();
 
     const inGame = ['setup', 'game'].includes(activeScreen);
 
@@ -78,7 +78,7 @@ function MainApp() {
             {activeScreen === 'game' && <Game />}
             {activeScreen === 'result' && <Result />}
 
-            {activeScreen !== 'home' && <ChatOverlay />}
+            {activeScreen !== 'home' && gameState?.config?.chat_enabled !== false && <ChatOverlay />}
 
             {showExitConfirm && <ExitConfirmModal />}
 
