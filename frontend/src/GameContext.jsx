@@ -382,7 +382,8 @@ export function GameProvider({ children }) {
             createRoom, joinRoom, sendEvent, leaveRoom, clearLastGame, rejoinFromLastGame, exitToHomeAfterGame,
             roomId, sessionToken, displayName, error, setError,
             chat, setChat, reactions, setReactions,
-            showExitConfirm, setShowExitConfirm
+            showExitConfirm, setShowExitConfirm,
+            connectWebSocket, saveSession, setRoomId, setSessionToken, setDisplayName
         }}>
             {children}
         </GameContext.Provider>

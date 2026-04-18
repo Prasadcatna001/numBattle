@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GameProvider, useGame } from './GameContext';
 import { AuthProvider, useAuth } from './AuthContext';
+import { GlobalProvider } from './GlobalContext';
 import Home from './components/Home';
 import Lobby from './components/Lobby';
 import Setup from './components/Setup';
@@ -9,6 +10,7 @@ import Result from './components/Result';
 import ChatOverlay from './components/ChatOverlay';
 import Login from './components/Login';
 import Signup from './components/Signup';
+import Profile from './components/Profile';
 import './index.css';
 
 function ExitConfirmModal() {
@@ -45,8 +47,8 @@ function MainApp() {
     const { activeScreen, error, reactions, showExitConfirm, setShowExitConfirm, isReconnecting, gameState } = useGame();
     const { user, isAuthLoading, logout } = useAuth();
     
-    // local state for optional auth screens
     const [authScreen, setAuthScreen] = useState(null); // 'login', 'signup', or null
+    const [showProfile, setShowProfile] = useState(false);
 
     const inGame = ['setup', 'game'].includes(activeScreen);
 
@@ -80,8 +82,11 @@ function MainApp() {
                     ) : (
                         user ? (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div style={{ fontSize: '13px', color: 'var(--ink)' }}>
-                                    <span style={{color: 'var(--ink3)'}}>Logged in as </span>
+                                <div 
+                                    onClick={() => setShowProfile(true)}
+                                    style={{ fontSize: '13px', color: 'var(--ink)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--surface)', padding: '4px 10px', borderRadius: '20px', border: '1px solid var(--border)' }}
+                                >
+                                    <span style={{ fontSize: '16px' }}>{user.avatar && user.avatar !== 'default' ? user.avatar : '🤖'}</span>
                                     <strong>{user.display_name}</strong>
                                 </div>
                                 <button className="btn btn-g" style={{ fontSize: '12px', padding: '4px 10px' }} onClick={logout}>Logout</button>
@@ -103,6 +108,10 @@ function MainApp() {
                     <div style={{ fontSize: '24px' }}>Loading...</div>
                 </div>
             )}
+
+            {/* Profile Modal */}
+            {showProfile && <Profile onClose={() => setShowProfile(false)} />}
+
 
             {!isAuthLoading && authScreen === 'login' && <Login onBack={setAuthScreen} />}
             {!isAuthLoading && authScreen === 'signup' && <Signup onBack={setAuthScreen} />}
@@ -145,7 +154,9 @@ function App() {
     return (
         <AuthProvider>
             <GameProvider>
-                <MainApp />
+                <GlobalProvider>
+                    <MainApp />
+                </GlobalProvider>
             </GameProvider>
         </AuthProvider>
     );

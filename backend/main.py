@@ -7,10 +7,12 @@ import room_manager
 import websocket_handler
 import timer_manager
 import uvicorn
+import global_socket
 
 from sqlalchemy.orm import Session
+from sqlalchemy import or_, and_
 from database import get_db, Base, engine
-from models_db import UserDB, UserStatsDB
+from models_db import UserDB, UserStatsDB, FriendshipDB
 
 Base.metadata.create_all(bind=engine)
 
@@ -85,6 +87,20 @@ class LoginRequest(BaseModel):
     email: str
     password: str
 
+class ProfileUpdateRequest(BaseModel):
+    display_name: str
+    avatar: str
+
+class FriendRequestInput(BaseModel):
+    display_name: str
+
+class FriendAcceptInput(BaseModel):
+    friend_id: int
+
+class GameInviteInput(BaseModel):
+    friend_id: int
+    room_id: str
+
 security = HTTPBearer()
 
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
@@ -136,8 +152,183 @@ async def get_me(user_info: dict = Depends(get_current_user), db: Session = Depe
     user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
     if user:
         stats_dict = {"played": user.stats.played, "won": user.stats.won, "lost": user.stats.lost} if user.stats else None
-        return {"user": {"email": user.email, "display_name": user.display_name, "stats": stats_dict}}
+        return {"user": {"id": user.id, "email": user.email, "display_name": user.display_name, "avatar": user.avatar, "stats": stats_dict}}
     return {"user": user_info}
+
+@app.put("/api/auth/profile")
+async def update_profile(req: ProfileUpdateRequest, user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    # check if display name is taken by someone else
+    if req.display_name != user.display_name:
+        existing = db.query(UserDB).filter(UserDB.display_name == req.display_name).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Display name already taken")
+            
+    user.display_name = req.display_name
+    if req.avatar:
+        user.avatar = req.avatar
+    db.commit()
+    return {"status": "success", "display_name": user.display_name, "avatar": user.avatar}
+
+@app.get("/api/friends")
+async def get_friends(user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    friendships = db.query(FriendshipDB).filter(or_(FriendshipDB.user_id_1 == user.id, FriendshipDB.user_id_2 == user.id)).all()
+    
+    friends = []
+    pending_received = []
+    pending_sent = []
+    
+    for f in friendships:
+        other_user = f.user_2 if f.user_id_1 == user.id else f.user_1
+        is_online = other_user.email in global_socket.GLOBAL_CONNECTIONS
+        
+        info = {
+            "id": other_user.id,
+            "display_name": other_user.display_name,
+            "avatar": other_user.avatar,
+            "is_online": is_online
+        }
+        
+        if f.status == "accepted":
+            friends.append(info)
+        elif f.status == "pending":
+            if f.action_user_id == user.id:
+                pending_sent.append(info)
+            else:
+                pending_received.append(info)
+                
+    return {"friends": friends, "pending_received": pending_received, "pending_sent": pending_sent}
+
+@app.get("/api/users/search")
+async def search_users(q: str, user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Search for players by display_name (partial match, case-insensitive)"""
+    user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
+    results = db.query(UserDB).filter(
+        UserDB.display_name.ilike(f"%{q}%"),
+        UserDB.id != user.id
+    ).limit(10).all()
+    return {"results": [{"id": u.id, "display_name": u.display_name, "avatar": u.avatar} for u in results]}
+
+@app.post("/api/friends/invite-create-room")
+async def invite_create_room(req: GameInviteInput, user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Create a room and immediately send the room_id to a friend"""
+    user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
+    target_user = db.query(UserDB).filter(UserDB.id == req.friend_id).first()
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    # Create a fresh room
+    room, token = room_manager.create_room("pending", user.display_name)
+    # Push invite via global socket
+    await global_socket.notify_user(target_user.email, {
+        "type": "game_invite",
+        "sender": user.display_name,
+        "room_id": room.room_id
+    })
+    return {"room_id": room.room_id, "session_token": token}
+
+@app.post("/api/friends/request")
+async def send_friend_request(req: FriendRequestInput, user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
+    target_user = db.query(UserDB).filter(UserDB.display_name == req.display_name).first()
+    
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target_user.id == user.id:
+        raise HTTPException(status_code=400, detail="Cannot add yourself")
+        
+    existing = db.query(FriendshipDB).filter(
+        or_(
+            and_(FriendshipDB.user_id_1 == user.id, FriendshipDB.user_id_2 == target_user.id),
+            and_(FriendshipDB.user_id_1 == target_user.id, FriendshipDB.user_id_2 == user.id)
+        )
+    ).first()
+    
+    if existing:
+        raise HTTPException(status_code=400, detail="Friendship or request already exists")
+        
+    req_db = FriendshipDB(user_id_1=user.id, user_id_2=target_user.id, status="pending", action_user_id=user.id)
+    db.add(req_db)
+    db.commit()
+    
+    # Notify target globally
+    await global_socket.notify_user(target_user.email, {
+        "type": "friend_request",
+        "message": f"{user.display_name} sent you a friend request!"
+    })
+    
+    return {"status": "success"}
+
+@app.post("/api/friends/accept")
+async def accept_friend_request(req: FriendAcceptInput, user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
+    target_id = req.friend_id
+    
+    # Target is the person who requested (action_user). User is us.
+    existing = db.query(FriendshipDB).filter(
+        or_(
+            and_(FriendshipDB.user_id_1 == user.id, FriendshipDB.user_id_2 == target_id),
+            and_(FriendshipDB.user_id_1 == target_id, FriendshipDB.user_id_2 == user.id)
+        ),
+        FriendshipDB.status == "pending",
+        FriendshipDB.action_user_id == target_id
+    ).first()
+    
+    if not existing:
+        raise HTTPException(status_code=404, detail="Friend request not found")
+        
+    existing.status = "accepted"
+    db.commit()
+    
+    target_user = db.query(UserDB).filter(UserDB.id == target_id).first()
+    if target_user:
+        await global_socket.notify_user(target_user.email, {
+            "type": "friend_accepted",
+            "message": f"{user.display_name} accepted your request!"
+        })
+        
+    return {"status": "success"}
+
+@app.post("/api/friends/invite")
+async def invite_friend(req: GameInviteInput, user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
+    target_user = db.query(UserDB).filter(UserDB.id == req.friend_id).first()
+    
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    await global_socket.notify_user(target_user.email, {
+        "type": "game_invite",
+        "sender": user.display_name,
+        "room_id": req.room_id
+    })
+    return {"status": "success"}
+
+@app.websocket("/ws/global")
+async def global_websocket_endpoint(websocket: WebSocket, token: str):
+    user_payload = auth.decode_access_token(token)
+    if not user_payload:
+        await websocket.close(code=4001)
+        return
+        
+    email = user_payload.get("email")
+    await global_socket.connect_global(email, websocket)
+    
+    try:
+        while True:
+            # We just hold it open natively unless they send a ping
+            data = await websocket.receive_text()
+            if data == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        await global_socket.disconnect_global(email)
+
 
 @app.post("/api/room/create")
 async def create_room(req: CreateRoomRequest):

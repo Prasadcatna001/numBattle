@@ -1,8 +1,41 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useGame } from '../GameContext';
+import { useAuth } from '../AuthContext';
+
+function resolveBaseUrl() {
+    let u = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+    return u.endsWith('/') ? u.slice(0, -1) : u;
+}
 
 export default function Lobby() {
     const { gameState, roomId, sessionToken, sendEvent, leaveRoom, isConnecting } = useGame();
+    const { user, authToken } = useAuth();
+    const [friends, setFriends] = useState([]);
+    const [inviting, setInviting] = useState(null);
+    const [invitedSet, setInvitedSet] = useState(new Set());
+
+    useEffect(() => {
+        if (!authToken) return;
+        fetch(`${resolveBaseUrl()}/api/friends`, {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => { if (data) setFriends(data.friends || []); })
+        .catch(() => {});
+    }, [authToken]);
+
+    const inviteFriend = async (friend) => {
+        setInviting(friend.id);
+        try {
+            await fetch(`${resolveBaseUrl()}/api/friends/invite`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                body: JSON.stringify({ friend_id: friend.id, room_id: roomId })
+            });
+            setInvitedSet(prev => new Set([...prev, friend.id]));
+        } catch(e) {}
+        setInviting(null);
+    };
 
     if (!gameState) {
         if (isConnecting) return <div className="scr active"><div className="wrap"><p style={{textAlign:'center'}}>Connecting to server...</p></div></div>;
@@ -253,6 +286,59 @@ export default function Lobby() {
                     >
                         🚪 Leave this room
                     </button>
+                    {/* ── My Squad ─────────────────────────────────────── */}
+                    {user && friends.length > 0 && (
+                        <div className="card cp" style={{ marginTop: '12px' }}>
+                            <p className="sec-title" style={{ marginBottom: '12px' }}>My Squad</p>
+                            {friends.map(f => (
+                                <div key={f.id} style={{
+                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                    padding: '8px 0', borderBottom: '1px solid var(--border)'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <div style={{ position: 'relative', lineHeight: 1 }}>
+                                            <span style={{ fontSize: '22px' }}>{f.avatar && f.avatar !== 'default' ? f.avatar : '🤖'}</span>
+                                            <div style={{
+                                                position: 'absolute', bottom: '-1px', right: '-4px',
+                                                width: '9px', height: '9px', borderRadius: '50%',
+                                                background: f.is_online ? '#10b981' : '#64748b',
+                                                border: '2px solid var(--surface)'
+                                            }} />
+                                        </div>
+                                        <div>
+                                            <div style={{ fontWeight: 600, fontSize: '13px' }}>{f.display_name}</div>
+                                            <div style={{ fontSize: '11px', color: f.is_online ? '#10b981' : 'var(--ink3)' }}>
+                                                {f.is_online ? '● Online' : '○ Offline'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {(() => {
+                                        const isInRoom = gameState.players.some(
+                                            p => p.display_name === f.display_name && p.connected
+                                        );
+                                        if (isInRoom) {
+                                            return <span style={{ fontSize: '11px', color: '#10b981', fontWeight: 600 }}>In Room ✓</span>;
+                                        }
+                                        if (!f.is_online) return null;
+                                        if (invitedSet.has(f.id)) {
+                                            return <span style={{ fontSize: '11px', color: 'var(--teal)', fontWeight: 600 }}>Invited ✓</span>;
+                                        }
+                                        return (
+                                            <button
+                                                className="btn btn-s"
+                                                style={{ padding: '4px 10px', fontSize: '12px' }}
+                                                disabled={inviting === f.id}
+                                                onClick={() => inviteFriend(f)}
+                                            >
+                                                {inviting === f.id ? '…' : '🎮 Invite'}
+                                            </button>
+                                        );
+                                    })()}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
                   </div>
               </div>
             </div>
