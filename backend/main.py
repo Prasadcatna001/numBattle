@@ -1,5 +1,7 @@
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import auth
 from pydantic import BaseModel
 import room_manager
 import websocket_handler
@@ -30,6 +32,59 @@ class CreateRoomRequest(BaseModel):
 class JoinRoomRequest(BaseModel):
     room_id: str
     display_name: str
+
+class SignupRequest(BaseModel):
+    email: str
+    password: str
+    display_name: str
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+security = HTTPBearer()
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    user_payload = auth.decode_access_token(token)
+    if not user_payload:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return user_payload
+
+@app.post("/api/auth/signup")
+async def signup(req: SignupRequest):
+    users = auth.load_users()
+    if req.email in users:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    hashed_password = auth.hash_password(req.password)
+    new_user = {
+        "email": req.email,
+        "display_name": req.display_name,
+        "password": hashed_password
+    }
+    users[req.email] = new_user
+    auth.save_users(users)
+    
+    token = auth.create_access_token({"email": req.email, "display_name": req.display_name})
+    return {"token": token, "user": {"email": req.email, "display_name": req.display_name}}
+
+@app.post("/api/auth/login")
+async def login(req: LoginRequest):
+    users = auth.load_users()
+    if req.email not in users:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    user_data = users[req.email]
+    if not auth.verify_password(req.password, user_data["password"]):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+        
+    token = auth.create_access_token({"email": req.email, "display_name": user_data["display_name"]})
+    return {"token": token, "user": {"email": req.email, "display_name": user_data["display_name"]}}
+
+@app.get("/api/auth/me")
+async def get_me(user: dict = Depends(get_current_user)):
+    return {"user": user}
 
 @app.post("/api/room/create")
 async def create_room(req: CreateRoomRequest):

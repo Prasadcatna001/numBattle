@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useGame, LAST_GAME_KEY } from '../GameContext';
+import { useAuth } from '../AuthContext';
 
 function teamLabel(team) {
     if (team === 'A') return 'Team Alpha';
@@ -14,11 +15,19 @@ function resolveBaseUrl() {
 
 export default function Home() {
     const { createRoom, joinRoom, clearLastGame, rejoinFromLastGame, isConnecting } = useGame();
+    const { user } = useAuth();
     const [tab, setTab] = useState('create');
-    const [createName, setCreateName] = useState('Commander_X');
+    const [createName, setCreateName] = useState(user?.display_name || 'Commander_X');
     const [joinId, setJoinId] = useState('');
-    const [joinName, setJoinName] = useState('');
+    const [joinName, setJoinName] = useState(user?.display_name || '');
     const [lastGame, setLastGame] = useState(null);
+
+    useEffect(() => {
+        if (user) {
+            setCreateName(user.display_name);
+            setJoinName(user.display_name);
+        }
+    }, [user]);
     /** null = no probe yet, 'loading' | 'error' | reconnect JSON */
     const [lastProbe, setLastProbe] = useState(null);
 
@@ -202,7 +211,7 @@ export default function Home() {
                   <div className="tp active card cp">
                     <div className="fg">
                       <label className="lbl">Your display name</label>
-                      <input type="text" value={createName} onChange={e => setCreateName(e.target.value)} />
+                      <input type="text" value={createName} onChange={e => setCreateName(e.target.value)} disabled={!!user} />
                     </div>
                     <div className="g8"></div>
                     <button className="btn btn-p btn-full" onClick={() => createRoom(createName)}>Create room</button>
@@ -218,7 +227,7 @@ export default function Home() {
                     </div>
                     <div className="fg">
                       <label className="lbl">Your display name</label>
-                      <input type="text" placeholder="Your name" value={joinName} onChange={e => setJoinName(e.target.value)} />
+                      <input type="text" placeholder="Your name" value={joinName} onChange={e => setJoinName(e.target.value)} disabled={!!user} />
                     </div>
                     <div className="g8"></div>
                     <button className="btn btn-s btn-full" onClick={() => joinRoom(joinId, joinName)}>Join room</button>
