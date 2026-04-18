@@ -36,6 +36,10 @@ export default function Lobby() {
         sendEvent("assign_leader", {session_token: sockId, team});
     };
 
+    const removePlayer = (sockId) => {
+        sendEvent("remove_player", {target_session_token: sockId});
+    };
+
     const startGame = () => {
         sendEvent("start_setup", {});
     };
@@ -87,7 +91,12 @@ export default function Lobby() {
                                     <button className="btn btn-g" style={{fontSize:'10px',padding:'3px 6px'}} onClick={() => assignLeader(p.socket_id, "A")}>Make Leader</button>
                                 )}
                               </div>
-                              {isAdmin && <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "B")}>Move to B</button>}
+                              {isAdmin && (
+                                  <div style={{display:'flex',gap:'6px'}}>
+                                    <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "B")}>Move to B</button>
+                                    {p.socket_id !== sessionToken && <button className="btn" style={{fontSize:'11px',padding:'5px 10px',background:'var(--red)',color:'#fff',border:'none',borderRadius:'var(--r-sm)',cursor:'pointer'}} onClick={() => removePlayer(p.socket_id)}>Remove</button>}
+                                  </div>
+                              )}
                           </div>
                       ))}
                     </div>
@@ -111,23 +120,29 @@ export default function Lobby() {
                                     <button className="btn btn-g" style={{fontSize:'10px',padding:'3px 6px'}} onClick={() => assignLeader(p.socket_id, "B")}>Make Leader</button>
                                 )}
                               </div>
-                              {isAdmin && <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "A")}>Move to A</button>}
+                              {isAdmin && (
+                                  <div style={{display:'flex',gap:'6px'}}>
+                                    <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "A")}>Move to A</button>
+                                    {p.socket_id !== sessionToken && <button className="btn" style={{fontSize:'11px',padding:'5px 10px',background:'var(--red)',color:'#fff',border:'none',borderRadius:'var(--r-sm)',cursor:'pointer'}} onClick={() => removePlayer(p.socket_id)}>Remove</button>}
+                                  </div>
+                              )}
                           </div>
                       ))}
                     </div>
                     
-                    {(gameState.players.filter(p => p.team === "unassigned").length > 0) && (
+                    {(gameState.players.filter(p => p.team === "unassigned" && p.connected).length > 0) && (
                         <div className="card" style={{gridColumn:'span 2'}}>
                             <div className="cp" style={{paddingBottom:0}}><p className="sec-title">Unassigned Players</p></div>
                             <div className="g8"></div>
-                             {gameState.players.filter(p => p.team === "unassigned").map(p => (
+                             {gameState.players.filter(p => p.team === "unassigned" && p.connected).map(p => (
                                   <div className="prow" key={p.socket_id}>
                                       <div className="av av-none">{p.display_name.substring(0,2)}</div>
                                       <div className="pname" style={{flex:1}}>{p.display_name}</div>
                                       {isAdmin && (
-                                          <div className="fc">
+                                          <div className="fc" style={{gap:'6px'}}>
                                             <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "A")}>Team A</button>
                                             <button className="btn btn-g" style={{fontSize:'11px',padding:'5px 10px'}} onClick={() => assignTeam(p.socket_id, "B")}>Team B</button>
+                                            {p.socket_id !== sessionToken && <button className="btn" style={{fontSize:'11px',padding:'5px 10px',background:'var(--red)',color:'#fff',border:'none',borderRadius:'var(--r-sm)',cursor:'pointer'}} onClick={() => removePlayer(p.socket_id)}>Remove</button>}
                                           </div>
                                       )}
                                   </div>

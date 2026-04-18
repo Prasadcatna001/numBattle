@@ -139,8 +139,36 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                     await auto_promote_leader(room_id, t, session_token)
                 room_manager.sync_auto_leaders_two_player(room)
                 await send_state_to_room(room_id)
-                await safe_close_websocket(websocket)
+                await websocket.close()
                 return
+
+            elif event_type == "remove_player":
+                # Admin removes a player; they can rejoin manually later
+                if room.admin_id == session_token:
+                    target_token = payload.get("target_session_token")
+                    target = next((p for p in room.players if p.session_token == target_token), None)
+                    if target:
+                        # 1. Send kicked message if they are connected
+                        if target.connected and target.session_token in CONNECTIONS:
+                            try:
+                                await CONNECTIONS[target.session_token].send_json({
+                                    "type": "kicked",
+                                    "message": "You have been removed from the room by the admin."
+                                })
+                                await CONNECTIONS[target.session_token].close()
+                                del CONNECTIONS[target.session_token]
+                            except: pass
+                        
+                        # 2. Soft remove them: they lose their team slot but stay in room.players so Rejoin works
+                        target.connected = False
+                        target.team = "unassigned"
+                        for t in ["A", "B"]:
+                            if target.display_name in room.teams[t].players:
+                                room.teams[t].players.remove(target.display_name)
+                            await auto_promote_leader(room_id, t, target.session_token)
+
+                        room_manager.sync_auto_leaders_two_player(room)
+                        await send_state_to_room(room_id)
 
             elif event_type == "assign_team":
                 if room.admin_id == session_token:
