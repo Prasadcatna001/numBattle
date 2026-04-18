@@ -139,7 +139,10 @@ async def handle_connection(websocket: WebSocket, room_id: str, session_token: s
                     await auto_promote_leader(room_id, t, session_token)
                 room_manager.sync_auto_leaders_two_player(room)
                 await send_state_to_room(room_id)
-                await websocket.close()
+                try:
+                    await websocket.close()
+                except Exception:
+                    pass
                 return
 
             elif event_type == "remove_player":

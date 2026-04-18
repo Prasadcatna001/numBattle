@@ -47,14 +47,17 @@ def update_stats_by_name(display_name: str, won: bool, role: str, opponent_name:
             return
 
         if not user.stats:
-            user.stats = UserStatsDB(played=0, won=0, lost=0)
-            
+            new_stats = UserStatsDB(user_id=user.id, played=0, won=0, lost=0)
+            db.add(new_stats)
+            db.flush()  # get the ID without committing
+            user.stats = new_stats
+
         user.stats.played += 1
         if won:
             user.stats.won += 1
         else:
             user.stats.lost += 1
-            
+
         history_entry = GameHistoryDB(
             user_id=user.id,
             result="Win" if won else "Loss",
@@ -63,16 +66,27 @@ def update_stats_by_name(display_name: str, won: bool, role: str, opponent_name:
             score_str=score_str
         )
         db.add(history_entry)
-        
-        # Enforce history limit
-        if len(user.history) > 20:
-            excess = user.history[20:]
-            for e in excess:
+        db.flush()  # write the new entry so count is accurate
+
+        # Enforce history cap of 20 — use a direct count query (safe for PostgreSQL)
+        history_count = db.query(GameHistoryDB).filter(GameHistoryDB.user_id == user.id).count()
+        if history_count > 20:
+            oldest = (
+                db.query(GameHistoryDB)
+                .filter(GameHistoryDB.user_id == user.id)
+                .order_by(GameHistoryDB.date.asc())
+                .limit(history_count - 20)
+                .all()
+            )
+            for e in oldest:
                 db.delete(e)
 
         db.commit()
+        import logging
+        logging.info(f"Stats updated for {display_name}: played={user.stats.played}, won={user.stats.won}")
     except Exception as e:
         db.rollback()
-        raise e
+        import logging
+        logging.error(f"Failed to update stats for {display_name}: {e}")
     finally:
         db.close()
