@@ -79,12 +79,11 @@ class JoinRoomRequest(BaseModel):
     display_name: str
 
 class SignupRequest(BaseModel):
-    email: str
-    password: str
     display_name: str
+    password: str
 
 class LoginRequest(BaseModel):
-    email: str
+    display_name: str
     password: str
 
 class ProfileUpdateRequest(BaseModel):
@@ -110,49 +109,66 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     return user_payload
 
+@app.get("/api/auth/check-username")
+async def check_username(name: str, db: Session = Depends(get_db)):
+    """Check if a display name is taken and suggest alternatives."""
+    taken = db.query(UserDB).filter(UserDB.display_name == name).first() is not None
+    suggestions = []
+    if taken:
+        import random
+        suffixes = [str(random.randint(10, 999)), f"_{random.randint(1,99)}",
+                    f"_X{random.randint(1,9)}", f"Pro", f"_{random.choice(['Nova','Ace','Rex','Zed'])}"]
+        for s in suffixes[:3]:
+            candidate = f"{name}{s}"
+            if not db.query(UserDB).filter(UserDB.display_name == candidate).first():
+                suggestions.append(candidate)
+    return {"taken": taken, "suggestions": suggestions}
+
 @app.post("/api/auth/signup")
 async def signup(req: SignupRequest, db: Session = Depends(get_db)):
-    existing_user = db.query(UserDB).filter(UserDB.email == req.email).first()
-    if existing_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    
+    # Check display_name uniqueness
+    if db.query(UserDB).filter(UserDB.display_name == req.display_name).first():
+        raise HTTPException(status_code=400, detail="Username already taken")
+
+    # Auto-generate a synthetic email so existing DB schema stays intact
+    synthetic_email = f"{req.display_name.lower().replace(' ', '_')}@nb.local"
     hashed_password = auth.hash_password(req.password)
     new_user = UserDB(
-        email=req.email,
+        email=synthetic_email,
         display_name=req.display_name,
         hashed_password=hashed_password
     )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
-    
-    # Initialize blank stats
+
     stats = UserStatsDB(user_id=new_user.id, played=0, won=0, lost=0)
     db.add(stats)
     db.commit()
-    
-    token = auth.create_access_token({"email": req.email, "display_name": req.display_name})
-    return {"token": token, "user": {"email": req.email, "display_name": req.display_name, "stats": {"played": 0, "won": 0, "lost": 0}}}
+
+    token = auth.create_access_token({"email": synthetic_email, "display_name": req.display_name})
+    return {"token": token, "user": {"display_name": req.display_name, "stats": {"played": 0, "won": 0, "lost": 0}}}
 
 @app.post("/api/auth/login")
 async def login(req: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(UserDB).filter(UserDB.email == req.email).first()
+    # Find by display_name
+    user = db.query(UserDB).filter(UserDB.display_name == req.display_name).first()
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-    
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+
     if not auth.verify_password(req.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-        
-    token = auth.create_access_token({"email": req.email, "display_name": user.display_name})
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+
+    token = auth.create_access_token({"email": user.email, "display_name": user.display_name})
     stats_dict = {"played": user.stats.played, "won": user.stats.won, "lost": user.stats.lost} if user.stats else None
-    return {"token": token, "user": {"email": req.email, "display_name": user.display_name, "stats": stats_dict}}
+    return {"token": token, "user": {"display_name": user.display_name, "stats": stats_dict}}
 
 @app.get("/api/auth/me")
 async def get_me(user_info: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     user = db.query(UserDB).filter(UserDB.email == user_info["email"]).first()
     if user:
         stats_dict = {"played": user.stats.played, "won": user.stats.won, "lost": user.stats.lost} if user.stats else None
-        return {"user": {"id": user.id, "email": user.email, "display_name": user.display_name, "avatar": user.avatar, "stats": stats_dict}}
+        return {"user": {"id": user.id, "display_name": user.display_name, "avatar": user.avatar, "stats": stats_dict}}
     return {"user": user_info}
 
 @app.put("/api/auth/profile")

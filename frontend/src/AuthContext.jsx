@@ -55,11 +55,11 @@ export const AuthProvider = ({ children }) => {
         init();
     }, []);
 
-    const login = async (email, password) => {
+    const login = async (display_name, password) => {
         const res = await fetch(`${API_BASE_URL}/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
+            body: JSON.stringify({ display_name, password })
         });
         if (!res.ok) {
             const data = await res.json();
@@ -71,11 +71,11 @@ export const AuthProvider = ({ children }) => {
         setUser(data.user);
     };
 
-    const signup = async (email, password, display_name) => {
+    const signup = async (display_name, password) => {
         const res = await fetch(`${API_BASE_URL}/signup`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password, display_name })
+            body: JSON.stringify({ display_name, password })
         });
         if (!res.ok) {
             const data = await res.json();
