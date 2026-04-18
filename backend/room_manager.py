@@ -3,8 +3,23 @@ import random
 import string
 from typing import Dict, Optional, Tuple
 from models import RoomState, PlayerState, TeamState
+import auth
 
 ROOMS: Dict[str, RoomState] = {}
+
+def end_game(room: RoomState, winner_team: str, forfeit_reason: Optional[str] = None):
+    room.game.status = "finished"
+    room.game.winner = winner_team
+    room.game.forfeit_reason = forfeit_reason
+    
+    for p in room.players:
+        if p.team in ["A", "B"]:
+            won = winner_team == p.team
+            opp = "B" if p.team == "A" else "A"
+            role = "Leader" if room.teams[p.team].leader_id == p.session_token else "Member"
+            opp_name = room.teams[opp].name
+            score_str = f"{room.game.scores[p.team]} - {room.game.scores[opp]}"
+            auth.update_stats_by_name(p.display_name, won, role, opp_name, score_str)
 
 def generate_room_id() -> str:
     while True:

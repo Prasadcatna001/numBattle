@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useGame, LAST_GAME_KEY } from '../GameContext';
 import { useAuth } from '../AuthContext';
+import { getLocalItem } from '../db';
 
 function teamLabel(team) {
     if (team === 'A') return 'Team Alpha';
@@ -15,12 +16,18 @@ function resolveBaseUrl() {
 
 export default function Home() {
     const { createRoom, joinRoom, clearLastGame, rejoinFromLastGame, isConnecting } = useGame();
-    const { user } = useAuth();
+    const { user, refreshProfile } = useAuth();
     const [tab, setTab] = useState('create');
     const [createName, setCreateName] = useState(user?.display_name || 'Commander_X');
     const [joinId, setJoinId] = useState('');
     const [joinName, setJoinName] = useState(user?.display_name || '');
     const [lastGame, setLastGame] = useState(null);
+
+    useEffect(() => {
+        if (refreshProfile) {
+            refreshProfile();
+        }
+    }, []);
 
     useEffect(() => {
         if (user) {
@@ -33,52 +40,54 @@ export default function Home() {
 
     useEffect(() => {
         let cancelled = false;
-        const raw = localStorage.getItem(LAST_GAME_KEY);
-        if (!raw) {
-            setLastGame(null);
-            setLastProbe(null);
-            return;
-        }
-        let o;
-        try {
-            o = JSON.parse(raw);
-        } catch {
-            setLastGame(null);
-            setLastProbe(null);
-            return;
-        }
-        if (!o?.roomId || !o?.sessionToken) {
-            setLastGame(null);
-            setLastProbe(null);
-            return;
-        }
-        setLastGame(o);
-        setLastProbe('loading');
+        async function fetchLastGame() {
+            const raw = await getLocalItem(LAST_GAME_KEY);
+            if (cancelled) return;
+            if (!raw) {
+                setLastGame(null);
+                setLastProbe(null);
+                return;
+            }
+            let o;
+            try {
+                o = JSON.parse(raw);
+            } catch {
+                setLastGame(null);
+                setLastProbe(null);
+                return;
+            }
+            if (!o?.roomId || !o?.sessionToken) {
+                setLastGame(null);
+                setLastProbe(null);
+                return;
+            }
+            setLastGame(o);
+            setLastProbe('loading');
 
-        const BASE_URL = resolveBaseUrl();
-        fetch(`${BASE_URL}/api/room/reconnect`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ room_id: o.roomId, session_token: o.sessionToken }),
-        })
-            .then((res) => {
-                if (cancelled) return null;
-                if (!res.ok) throw new Error('gone');
-                return res.json();
-            })
-            .then((data) => {
-                if (cancelled || data == null) return;
-                setLastProbe(data);
-            })
-            .catch(() => {
+            const BASE_URL = resolveBaseUrl();
+            try {
+                const res = await fetch(`${BASE_URL}/api/room/reconnect`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ room_id: o.roomId, session_token: o.sessionToken }),
+                });
                 if (cancelled) return;
-                setLastProbe('error');
-            });
+                if (!res.ok) throw new Error('gone');
+                const data = await res.json();
+                if (cancelled) return;
+                setLastProbe(data);
+            } catch (error) {
+                if (!cancelled) setLastProbe('error');
+            }
+        }
+        
+        fetchLastGame();
 
         return () => {
             cancelled = true;
         };
     }, []);
+
 
     const dismissLastGame = () => {
         clearLastGame();
@@ -184,7 +193,7 @@ export default function Home() {
                         disabled={isConnecting}
                         onClick={async () => {
                           await rejoinFromLastGame();
-                          const still = localStorage.getItem(LAST_GAME_KEY);
+                          const still = await getLocalItem(LAST_GAME_KEY);
                           if (!still) {
                             setLastGame(null);
                             setLastProbe(null);
@@ -200,6 +209,23 @@ export default function Home() {
                   )}
 
                 </div>
+              )}
+
+              {user && user.stats && (
+                  <div className="card cp" style={{ marginBottom: '20px', display: 'flex', gap: '16px', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                          <div style={{ fontSize: '13px', color: 'var(--ink3)' }}>Games Played</div>
+                          <div style={{ fontSize: '24px', fontWeight: 600, color: 'var(--ink)' }}>{user.stats.played || 0}</div>
+                      </div>
+                      <div style={{textAlign: 'center'}}>
+                          <div style={{ fontSize: '13px', color: 'var(--ink3)' }}>Won</div>
+                          <div style={{ fontSize: '24px', fontWeight: 600, color: 'var(--indigo)' }}>{user.stats.won || 0}</div>
+                      </div>
+                      <div style={{textAlign: 'right'}}>
+                          <div style={{ fontSize: '13px', color: 'var(--ink3)' }}>Lost</div>
+                          <div style={{ fontSize: '24px', fontWeight: 600, color: 'var(--ink2)' }}>{user.stats.lost || 0}</div>
+                      </div>
+                  </div>
               )}
 
               <div className="h-tabs">
