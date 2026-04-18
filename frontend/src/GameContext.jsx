@@ -269,10 +269,17 @@ export function GameProvider({ children }) {
         clearSession();
     };
 
-    const leaveRoom = (currentTeam) => {
+    const leaveRoom = (currentTeamParam) => {
+        let myTeam = typeof currentTeamParam === 'string' ? currentTeamParam : null;
+        if (!myTeam && gameState?.players) {
+            gameState.players.forEach((p) => {
+                if (p.socket_id === sessionToken || p.session_token === sessionToken) myTeam = p.team;
+            });
+        }
+        
         // Save last game BEFORE clearing session so player can rejoin
         if (roomId && sessionToken) {
-            saveLastGame(roomId, sessionToken, displayName, currentTeam || null);
+            saveLastGame(roomId, sessionToken, displayName, myTeam && myTeam !== 'unassigned' ? myTeam : null);
         }
         sendEvent("leave_room", {});
         tearDownWebSocket();

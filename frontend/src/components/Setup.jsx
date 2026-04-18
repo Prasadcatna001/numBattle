@@ -42,7 +42,7 @@ export default function Setup() {
               <div className="card cp" style={{marginBottom: '16px', textAlign: 'center'}}>
                 <div style={{fontSize: '11px', color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: '4px'}}>Setup Time</div>
                 <div style={{fontSize: '28px', fontWeight: '500', color: 'var(--ink3)', fontFamily: 'var(--mono)'}}>
-                    -- : --
+                    {gameState.config?.timers_enabled === false ? 'Untimed' : `${Math.floor(gameState.game.time_remaining / 60).toString().padStart(2, '0')}:${(gameState.game.time_remaining % 60).toString().padStart(2, '0')}`}
                 </div>
               </div>
 

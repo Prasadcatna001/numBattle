@@ -31,6 +31,7 @@ class RoomConfig(BaseModel):
     strict_mode: bool = False
     voice_chat: bool = False
     auto_replace: bool = True
+    timers_enabled: bool = True
 
 class PlayerState(BaseModel):
     socket_id: str

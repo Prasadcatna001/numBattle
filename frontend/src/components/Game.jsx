@@ -62,12 +62,12 @@ export default function Game() {
                         <div className="card cp" style={{flex: 1, textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
                             <div style={{fontSize: '11px', color: 'var(--ink3)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: '4px'}}>Guess Time</div>
                             <div style={{fontSize: '28px', fontWeight: '500', color: 'var(--ink3)', fontFamily: 'var(--mono)'}}>
-                                -- : --
+                                {gameState.config?.timers_enabled === false ? 'Untimed' : `${Math.floor(gameState.game.time_remaining / 60).toString().padStart(2, '0')}:${(gameState.game.time_remaining % 60).toString().padStart(2, '0')}`}
                             </div>
                         </div>
                         <div className="card cp" style={{flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
-                            <button className="btn btn-s btn-full" style={{marginBottom: '8px', padding: '16px 0', fontSize: '13px'}} disabled>
-                               Timer Disabled
+                            <button className="btn btn-s btn-full" style={{marginBottom: '8px', padding: '16px 0', fontSize: '13px'}} disabled={!isMyTurn || !isLeader || gameState.config?.timers_enabled === false || gameState.game.extensions_used[myTeam] >= gameState.config.extensions_max} onClick={() => sendEvent("extend_time", {})}>
+                               {gameState.config?.timers_enabled === false ? "Timer Disabled" : `Extend (+30s) - ${gameState.config?.extensions_max - (gameState.game.extensions_used[myTeam] || 0)} left`}
                             </button>
                             <div style={{display: 'flex', justifyContent: 'center', gap: '8px', padding: '0 8px'}}>
                                 <button className="eb" style={{border:'none',background:'transparent',fontSize:'18px',padding:0,height:'auto', opacity: isMyTurn ? 1 : 0.5}} onClick={() => sendEvent('reaction', {emoji:'🔥'})}>🔥</button>
