@@ -7,7 +7,13 @@ export function useAuth() {
     return useContext(AuthContext);
 }
 
-const API_BASE_URL = 'http://localhost:8000/api/auth';
+function resolveBaseUrl() {
+    let u = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+    return (u.endsWith('/') ? u.slice(0, -1) : u) + '/api/auth';
+}
+
+const API_BASE_URL = resolveBaseUrl();
+
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
